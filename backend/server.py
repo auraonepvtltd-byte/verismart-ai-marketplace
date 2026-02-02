@@ -11,6 +11,9 @@ import uuid
 from datetime import datetime, timezone, timedelta
 import random
 import re
+import asyncio
+import hashlib
+import resend
 from passlib.context import CryptContext
 from emergentintegrations.llm.chat import LlmChat, UserMessage
 
