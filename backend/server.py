@@ -471,22 +471,59 @@ async def create_purchase(purchase_data: PurchaseCreate):
     if not app:
         raise HTTPException(status_code=404, detail="App not found")
     
-    # Calculate commission
     gross_amount = app['pricing_amount']
-    commission_amount = round(gross_amount * PLATFORM_COMMISSION_RATE, 2)
-    seller_earnings = round(gross_amount - commission_amount, 2)
+    
+    # Check for affiliate code and validate
+    affiliate_code = purchase_data.affiliate_code
+    affiliate_commission = 0.0
+    platform_commission = round(gross_amount * PLATFORM_COMMISSION_RATE, 2)
+    
+    if affiliate_code:
+        # Verify affiliate exists and is active
+        affiliate = await db.users.find_one({"affiliate_code": affiliate_code, "is_affiliate": True}, {"_id": 0})
+        
+        if affiliate:
+            # Check for self-referral
+            if affiliate['id'] == purchase_data.buyer_id:
+                logging.warning(f"[AFFILIATE] Self-referral blocked for {affiliate['email']}")
+                affiliate_code = None
+            else:
+                # Calculate affiliate commission (10% of sale = half of platform commission)
+                affiliate_commission = round(gross_amount * AFFILIATE_COMMISSION_RATE, 2)
+                platform_commission = round(gross_amount * AFFILIATE_COMMISSION_RATE, 2)  # Platform gets other 10%
+                
+                # Credit affiliate balance
+                await db.users.update_one(
+                    {"id": affiliate['id']},
+                    {"$inc": {"affiliate_balance": affiliate_commission}}
+                )
+                
+                # Mark click as converted
+                await db.affiliate_clicks.update_many(
+                    {"affiliate_code": affiliate_code, "converted": False},
+                    {"$set": {"converted": True}}
+                )
+                
+                logging.info(f"[AFFILIATE] Commission: ${affiliate_commission} credited to {affiliate['email']}")
+    
+    # Calculate seller earnings (always 80% of gross)
+    seller_earnings = round(gross_amount * 0.80, 2)
+    total_commission = round(affiliate_commission + platform_commission, 2)
     
     # Mock Stripe payment
     logging.info(f"[MOCK STRIPE] Payment processed for ${gross_amount}")
-    logging.info(f"[COMMISSION] Platform: ${commission_amount}, Seller: ${seller_earnings}")
+    logging.info(f"[COMMISSION] Seller: ${seller_earnings}, Affiliate: ${affiliate_commission}, Platform: ${platform_commission}")
     
     # Create purchase record
     purchase = Purchase(
         buyer_id=purchase_data.buyer_id,
         app_id=purchase_data.app_id,
         gross_amount=gross_amount,
-        commission_amount=commission_amount,
+        commission_amount=total_commission,
         seller_earnings=seller_earnings,
+        affiliate_code=affiliate_code,
+        affiliate_commission=affiliate_commission,
+        platform_commission=platform_commission,
         status="completed"
     )
     
