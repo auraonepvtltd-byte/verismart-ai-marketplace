@@ -28,6 +28,14 @@ db = client[os.environ['DB_NAME']]
 # Password hashing
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 
+# Resend email configuration
+resend.api_key = os.environ.get('RESEND_API_KEY')
+SENDER_EMAIL = os.environ.get('SENDER_EMAIL', 'onboarding@resend.dev')
+
+# OTP configuration
+OTP_EXPIRY_MINUTES = 5
+OTP_RATE_LIMIT_SECONDS = 60  # Can resend after 60 seconds
+
 # Platform commission rate
 PLATFORM_COMMISSION_RATE = 0.20  # 20%
 AFFILIATE_COMMISSION_RATE = 0.10  # 10% of sale (half of platform commission)
