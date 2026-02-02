@@ -54,6 +54,117 @@ def generate_affiliate_code() -> str:
     chars = string.ascii_uppercase + string.digits
     return ''.join(random.choice(chars) for _ in range(8))
 
+def generate_otp() -> str:
+    """Generate a secure 6-digit OTP"""
+    return ''.join([str(random.randint(0, 9)) for _ in range(6)])
+
+def hash_otp(otp: str) -> str:
+    """Hash OTP for secure storage"""
+    return hashlib.sha256(otp.encode()).hexdigest()
+
+def verify_otp_hash(otp: str, otp_hash: str) -> bool:
+    """Verify OTP against hash"""
+    return hash_otp(otp) == otp_hash
+
+def get_otp_email_template(otp: str, user_email: str) -> str:
+    """Generate professional OTP email HTML"""
+    return f"""
+    <!DOCTYPE html>
+    <html>
+    <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <title>Email Verification</title>
+    </head>
+    <body style="margin: 0; padding: 0; font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif; background-color: #f8fafc;">
+        <table role="presentation" style="width: 100%; border-collapse: collapse; background-color: #f8fafc;">
+            <tr>
+                <td style="padding: 40px 20px;">
+                    <table role="presentation" style="max-width: 600px; margin: 0 auto; background-color: #ffffff; border-radius: 16px; box-shadow: 0 4px 6px rgba(0, 0, 0, 0.05);">
+                        <!-- Header -->
+                        <tr>
+                            <td style="padding: 40px 40px 30px; text-align: center; border-bottom: 1px solid #e2e8f0;">
+                                <div style="display: inline-block; padding: 12px 16px; background-color: #4F46E5; border-radius: 12px; margin-bottom: 20px;">
+                                    <svg width="32" height="32" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                                        <path d="M12 2L2 7L12 12L22 7L12 2Z" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                                        <path d="M2 17L12 22L22 17" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                                        <path d="M2 12L12 17L22 12" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                                    </svg>
+                                </div>
+                                <h1 style="margin: 0; font-size: 28px; font-weight: 700; color: #0f172a; letter-spacing: -0.02em;">AI App Market</h1>
+                            </td>
+                        </tr>
+                        
+                        <!-- Content -->
+                        <tr>
+                            <td style="padding: 40px;">
+                                <h2 style="margin: 0 0 16px; font-size: 24px; font-weight: 600; color: #0f172a;">Verify Your Email</h2>
+                                <p style="margin: 0 0 24px; font-size: 16px; line-height: 1.6; color: #475569;">
+                                    Thank you for signing up! Please use the verification code below to complete your registration:
+                                </p>
+                                
+                                <!-- OTP Box -->
+                                <table role="presentation" style="width: 100%; margin: 32px 0;">
+                                    <tr>
+                                        <td style="text-align: center;">
+                                            <div style="display: inline-block; padding: 24px 48px; background: linear-gradient(135deg, #4F46E5 0%, #6366F1 100%); border-radius: 12px; box-shadow: 0 8px 16px rgba(79, 70, 229, 0.2);">
+                                                <p style="margin: 0; font-size: 14px; color: #E0E7FF; font-weight: 500; letter-spacing: 0.05em; text-transform: uppercase;">Your verification code</p>
+                                                <p style="margin: 12px 0 0; font-size: 40px; font-weight: 700; color: #ffffff; letter-spacing: 8px; font-family: 'Courier New', monospace;">{otp}</p>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                </table>
+                                
+                                <p style="margin: 24px 0 16px; font-size: 15px; line-height: 1.6; color: #475569;">
+                                    This code will expire in <strong style="color: #0f172a;">5 minutes</strong>. If you didn't request this code, please ignore this email.
+                                </p>
+                                
+                                <!-- Info Box -->
+                                <div style="margin: 24px 0; padding: 16px; background-color: #F1F5F9; border-left: 4px solid #4F46E5; border-radius: 8px;">
+                                    <p style="margin: 0; font-size: 14px; color: #475569;">
+                                        <strong style="color: #0f172a;">Security Tip:</strong> Never share this code with anyone. Our team will never ask for your verification code.
+                                    </p>
+                                </div>
+                            </td>
+                        </tr>
+                        
+                        <!-- Footer -->
+                        <tr>
+                            <td style="padding: 30px 40px; text-align: center; border-top: 1px solid #e2e8f0; background-color: #f8fafc; border-radius: 0 0 16px 16px;">
+                                <p style="margin: 0 0 8px; font-size: 14px; color: #64748b;">
+                                    This email was sent to <strong style="color: #475569;">{user_email}</strong>
+                                </p>
+                                <p style="margin: 0; font-size: 13px; color: #94a3b8;">
+                                    © 2026 AI App Market. All rights reserved.
+                                </p>
+                            </td>
+                        </tr>
+                    </table>
+                </td>
+            </tr>
+        </table>
+    </body>
+    </html>
+    """
+
+async def send_otp_email(email: str, otp: str) -> bool:
+    """Send OTP via Resend (async + non-blocking)"""
+    params = {
+        "from": SENDER_EMAIL,
+        "to": [email],
+        "subject": "Your AI App Market Verification Code",
+        "html": get_otp_email_template(otp, email)
+    }
+    
+    try:
+        # Run sync SDK in thread to keep FastAPI non-blocking
+        response = await asyncio.to_thread(resend.Emails.send, params)
+        logging.info(f"[RESEND] OTP email sent to {email}, ID: {response.get('id')}")
+        return True
+    except Exception as e:
+        logging.error(f"[RESEND] Failed to send OTP to {email}: {str(e)}")
+        return False
+
 # ==================== MODELS ====================
 
 class UserSignup(BaseModel):
