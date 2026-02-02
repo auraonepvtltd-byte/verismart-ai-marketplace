@@ -217,6 +217,26 @@ class AffiliateClickTrack(BaseModel):
     affiliate_code: str
     visitor_ip: str
 
+class AdminDashboardStats(BaseModel):
+    total_users: int
+    total_sellers: int
+    total_affiliates: int
+    total_revenue: float
+    platform_revenue: float
+    pending_approvals: int
+    total_apps: int
+    active_apps: int
+    total_purchases: int
+
+class SellerActionRequest(BaseModel):
+    seller_id: str
+    action: str  # block, suspend, activate
+
+class AppActionRequest(BaseModel):
+    app_id: str
+    action: str  # approve, reject, hide, show
+    risk_level: Optional[str] = None
+
 # ==================== TRUST SCORE ENGINE ====================
 
 def calculate_trust_score(app: AIAppCreate, seller_account_age_days: int) -> tuple[int, str]:
