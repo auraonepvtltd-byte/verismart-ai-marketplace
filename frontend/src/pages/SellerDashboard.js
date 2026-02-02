@@ -12,6 +12,7 @@ const API = `${BACKEND_URL}/api`;
 export default function SellerDashboard() {
   const navigate = useNavigate();
   const [apps, setApps] = useState([]);
+  const [earnings, setEarnings] = useState(null);
   const [loading, setLoading] = useState(true);
   const [user, setUser] = useState(null);
 
@@ -21,6 +22,7 @@ export default function SellerDashboard() {
       const parsedUser = JSON.parse(userData);
       setUser(parsedUser);
       fetchSellerApps(parsedUser.id);
+      fetchEarnings(parsedUser.id);
     } else {
       navigate('/auth');
     }
@@ -35,6 +37,15 @@ export default function SellerDashboard() {
       toast.error('Failed to load your apps');
     } finally {
       setLoading(false);
+    }
+  };
+
+  const fetchEarnings = async (sellerId) => {
+    try {
+      const response = await axios.get(`${API}/seller/earnings/${sellerId}`);
+      setEarnings(response.data);
+    } catch (error) {
+      console.error('Failed to load earnings:', error);
     }
   };
 
