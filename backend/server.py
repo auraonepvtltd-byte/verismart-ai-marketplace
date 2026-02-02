@@ -104,7 +104,8 @@ class AIApp(BaseModel):
     trust_score: int = 0
     risk_level: str = "Medium Risk"
     ai_explanation: str = ""
-    status: str = "active"  # active, hidden
+    status: str = "active"  # active, hidden, pending, rejected
+    approval_status: str = "approved"  # pending, approved, rejected
     average_rating: float = 0.0
     review_count: int = 0
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
@@ -123,6 +124,7 @@ class AIAppResponse(BaseModel):
     risk_level: str
     ai_explanation: str
     status: str
+    approval_status: str
     average_rating: float
     review_count: int
     created_at: datetime
