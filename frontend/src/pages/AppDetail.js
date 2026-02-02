@@ -144,8 +144,8 @@ export default function AppDetail() {
 
   if (loading) {
     return (
-      <div className=\"min-h-screen bg-slate-50 flex items-center justify-center\">
-        <p className=\"text-slate-600\">Loading...</p>
+      <div className="min-h-screen bg-slate-50 flex items-center justify-center">
+        <p className="text-slate-600">Loading...</p>
       </div>
     );
   }
@@ -158,7 +158,7 @@ export default function AppDetail() {
   const sellerReceives = (app.pricing_amount * (1 - COMMISSION_RATE)).toFixed(2);
 
   return (
-    <div className=\"min-h-screen bg-slate-50\">
+    <div className="min-h-screen bg-slate-50">
       <nav className=\"border-b border-slate-200 bg-white\">
         <div className=\"max-w-7xl mx-auto px-6 py-4 flex justify-between items-center\">
           <div className=\"flex items-center gap-2\">
