@@ -65,6 +65,8 @@ class User(BaseModel):
     affiliate_code: Optional[str] = None
     affiliate_balance: float = 0.0
     affiliate_joined_date: Optional[datetime] = None
+    is_blocked: bool = False
+    is_suspended: bool = False
     account_created_date: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
 class UserResponse(BaseModel):
@@ -76,6 +78,8 @@ class UserResponse(BaseModel):
     affiliate_code: Optional[str]
     affiliate_balance: float
     affiliate_joined_date: Optional[datetime]
+    is_blocked: bool
+    is_suspended: bool
     account_created_date: datetime
 
 class AIAppCreate(BaseModel):
