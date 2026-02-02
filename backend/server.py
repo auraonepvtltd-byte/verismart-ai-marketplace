@@ -117,6 +117,7 @@ class AIAppResponse(BaseModel):
 class PurchaseCreate(BaseModel):
     app_id: str
     buyer_id: str
+    affiliate_code: Optional[str] = None
 
 class Purchase(BaseModel):
     model_config = ConfigDict(extra="ignore")
