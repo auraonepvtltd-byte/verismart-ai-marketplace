@@ -140,6 +140,7 @@ async def seed_database():
             "ai_explanation": "This app scores highly due to its comprehensive description, working demo link, and experienced verified seller with a 60-day track record. The pricing is clear and reasonable for the monthly subscription model. Buyers can trust this app has been properly vetted.",
             "status": "active",
             "approval_status": "approved",
+            "approval_status": "approved",
             "average_rating": 4.5,
             "review_count": 2,
             "created_at": (datetime.now(timezone.utc) - timedelta(days=45)).isoformat()
@@ -158,6 +159,7 @@ async def seed_database():
             "risk_level": "Verified Safe",
             "ai_explanation": "A solid offering with clear value proposition and demo access. The verified seller and transparent one-time pricing contribute to the trustworthiness. Minor deductions for shorter description length, but overall a safe choice for buyers.",
             "status": "active",
+            "approval_status": "approved",
             "average_rating": 4.0,
             "review_count": 1,
             "created_at": (datetime.now(timezone.utc) - timedelta(days=30)).isoformat()
@@ -176,6 +178,7 @@ async def seed_database():
             "risk_level": "Medium Risk",
             "ai_explanation": "This app raises some concerns: vague marketing claims, no demo provided, unverified seller, and high pricing without clear justification. Buyers should exercise caution and request more details before purchasing.",
             "status": "active",
+            "approval_status": "approved",
             "average_rating": 0.0,
             "review_count": 0,
             "created_at": (datetime.now(timezone.utc) - timedelta(days=10)).isoformat()
@@ -194,6 +197,7 @@ async def seed_database():
             "risk_level": "Medium Risk",
             "ai_explanation": "Moderate trust score due to unverified seller and missing demo. The description is adequate but could be more detailed. Pricing appears reasonable. Buyers should verify functionality before committing to a subscription.",
             "status": "active",
+            "approval_status": "approved",
             "average_rating": 3.5,
             "review_count": 1,
             "created_at": (datetime.now(timezone.utc) - timedelta(days=5)).isoformat()
