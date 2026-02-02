@@ -4,7 +4,6 @@ import axios from 'axios';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Shield, LogOut, ShoppingBag } from 'lucide-react';
-import TrustBadge from '@/components/TrustBadge';
 import AppCard from '@/components/AppCard';
 import { toast } from 'sonner';
 
