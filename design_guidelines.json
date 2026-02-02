@@ -1,0 +1,154 @@
+{
+  "identity": {
+    "name": "E1",
+    "role": "Anti-AI Designer",
+    "mission": "Create a high-trust, professional B2B SaaS marketplace that feels authoritative and clean, avoiding generic AI aesthetics."
+  },
+  "theme_strategy": {
+    "mode": "light",
+    "reasoning": "Light mode evokes clarity, transparency, and trust—essential for a marketplace focused on verification and safety. Dark mode can feel too 'crypto' or 'gaming' for this specific B2B context.",
+    "emotional_tone": "Authority, Clarity, Precision, Trust."
+  },
+  "typography": {
+    "headings": {
+      "font_family": "Plus Jakarta Sans, sans-serif",
+      "weights": ["600", "700", "800"],
+      "usage": "Use for all section headers, hero titles, and card titles. Tracking tight (-0.02em) for a modern, compact feel."
+    },
+    "body": {
+      "font_family": "Inter, sans-serif",
+      "weights": ["400", "500"],
+      "usage": "Use for all descriptions, data tables, and trust explanations. High legibility is key."
+    },
+    "mono": {
+      "font_family": "JetBrains Mono, monospace",
+      "usage": "Use for API keys, code snippets, or technical verification hashes."
+    }
+  },
+  "colors": {
+    "primary": {
+      "name": "Trust Indigo",
+      "hex": "#4F46E5",
+      "tailwind": "bg-indigo-600",
+      "usage": "Primary buttons, active states, key brand elements."
+    },
+    "secondary": {
+      "name": "Slate Authority",
+      "hex": "#0F172A",
+      "tailwind": "bg-slate-900",
+      "usage": "Headings, footer background, strong borders."
+    },
+    "background": {
+      "main": "#FFFFFF",
+      "secondary": "#F8FAFC",
+      "tailwind_main": "bg-white",
+      "tailwind_secondary": "bg-slate-50"
+    },
+    "trust_system": {
+      "high_risk": {
+        "color": "#EF4444",
+        "tailwind": "text-red-500 bg-red-50 border-red-200",
+        "label": "High Risk"
+      },
+      "medium_risk": {
+        "color": "#F59E0B",
+        "tailwind": "text-amber-500 bg-amber-50 border-amber-200",
+        "label": "Medium Risk"
+      },
+      "verified": {
+        "color": "#10B981",
+        "tailwind": "text-emerald-500 bg-emerald-50 border-emerald-200",
+        "label": "Verified Safe"
+      }
+    }
+  },
+  "components": {
+    "buttons": {
+      "style": "pill",
+      "radius": "rounded-full",
+      "padding": "px-6 py-2.5",
+      "shadow": "shadow-sm hover:shadow-md transition-all duration-200",
+      "primary": "bg-indigo-600 text-white hover:bg-indigo-700",
+      "secondary": "bg-white text-slate-900 border border-slate-200 hover:bg-slate-50"
+    },
+    "cards": {
+      "style": "clean_bordered",
+      "radius": "rounded-xl",
+      "border": "border border-slate-200",
+      "shadow": "shadow-sm hover:shadow-md transition-shadow duration-200",
+      "background": "bg-white"
+    },
+    "trust_badge": {
+      "description": "A visual indicator of the app's safety score.",
+      "structure": "Icon (Shield/Check) + Score (0-100) + Label",
+      "visuals": "Use a ring progress bar or a distinct colored badge. Do not hide this; make it prominent on the card."
+    },
+    "inputs": {
+      "style": "modern_flat",
+      "radius": "rounded-lg",
+      "border": "border-slate-200 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20",
+      "background": "bg-white"
+    }
+  },
+  "layout_strategies": {
+    "hero": {
+      "type": "centered_trust",
+      "alignment": "text-center",
+      "elements": [
+        "H1: Bold, authoritative statement (e.g., 'The Trusted Marketplace for AI')",
+        "Sub: Clear value prop focusing on verification.",
+        "Visual: Abstract clean background or glassmorphism card showing a '100/100' trust score."
+      ]
+    },
+    "marketplace_grid": {
+      "type": "sidebar_filter",
+      "desktop": "grid-cols-[250px_1fr]",
+      "mobile": "flex-col",
+      "card_grid": "grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6"
+    },
+    "app_detail": {
+      "structure": "Two-column layout. Left: App Info & Visuals. Right: Sticky 'Purchase & Trust' card.",
+      "trust_section": "Dedicated section breaking down the score (Security, Privacy, Performance)."
+    }
+  },
+  "visual_assets": {
+    "hero_background": {
+      "url": "https://images.unsplash.com/photo-1765046255517-412341954c4c?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA1NjZ8MHwxfHNlYXJjaHwxfHxhYnN0cmFjdCUyMHRlY2hub2xvZ3klMjBuZXR3b3JrJTIwY29ubmVjdGlvbiUyMHdoaXRlJTIwYmFja2dyb3VuZHxlbnwwfHx8fDE3NzAwNDI0NzB8MA&ixlib=rb-4.1.0&q=85",
+      "alt": "Abstract white wavy surface, clean and tech-focused"
+    },
+    "app_thumbnails": [
+      {
+        "url": "https://images.unsplash.com/photo-1734971702046-87ab24ceba47?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA1NjZ8MHwxfHNlYXJjaHwyfHxhYnN0cmFjdCUyMHRlY2hub2xvZ3klMjBuZXR3b3JrJTIwY29ubmVjdGlvbiUyMHdoaXRlJTIwYmFja2dyb3VuZHxlbnwwfHx8fDE3NzAwNDI0NzB8MA&ixlib=rb-4.1.0&q=85",
+        "category": "Data Tools"
+      },
+      {
+        "url": "https://images.unsplash.com/photo-1756908992987-54c948949b32?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA1NjZ8MHwxfHNlYXJjaHw0fHxhYnN0cmFjdCUyMHRlY2hub2xvZ3klMjBuZXR3b3JrJTIwY29ubmVjdGlvbiUyMHdoaXRlJTIwYmFja2dyb3VuZHxlbnwwfHx8fDE3NzAwNDI0NzB8MA&ixlib=rb-4.1.0&q=85",
+        "category": "Infrastructure"
+      },
+      {
+        "url": "https://images.unsplash.com/photo-1642097972624-6ed84e4fe099?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA1NjZ8MHwxfHNlYXJjaHwzfHxhYnN0cmFjdCUyMHRlY2hub2xvZ3klMjBuZXR3b3JrJTIwY29ubmVjdGlvbiUyMHdoaXRlJTIwYmFja2dyb3VuZHxlbnwwfHx8fDE3NzAwNDI0NzB8MA&ixlib=rb-4.1.0&q=85",
+        "category": "Analytics"
+      }
+    ],
+    "user_avatars": [
+      {
+        "url": "https://images.unsplash.com/photo-1659353221237-6a1cfb73fd90?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjY2NzV8MHwxfHNlYXJjaHwxfHxwcm9mZXNzaW9uYWwlMjBidXNpbmVzcyUyMHBlb3BsZSUyMHBvcnRyYWl0c3xlbnwwfHx8fDE3NzAwNDI0NTR8MA&ixlib=rb-4.1.0&q=85",
+        "role": "Seller"
+      },
+      {
+        "url": "https://images.unsplash.com/photo-1659353220597-71b8c6a56259?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjY2NzV8MHwxfHNlYXJjaHwzfHxwcm9mZXNzaW9uYWwlMjBidXNpbmVzcyUyMHBlb3BsZSUyMHBvcnRyYWl0c3xlbnwwfHx8fDE3NzAwNDI0NTR8MA&ixlib=rb-4.1.0&q=85",
+        "role": "Buyer"
+      }
+    ]
+  },
+  "universal_guidelines": [
+    "Avoid generic 'AI' purple/teal gradients. Stick to the defined Indigo/Slate palette.",
+    "Use 'Inter' for all body text to ensure maximum readability of data.",
+    "Trust Scores must be the most prominent element on the card, not an afterthought.",
+    "Do not use 'lorem ipsum' for trust explanations. Use realistic text like 'Verified by SOC2 compliance' or 'Code audit passed'.",
+    "Ensure all interactive elements have hover states that increase contrast.",
+    "Use 'sonner' for all toast notifications.",
+    "Add 'data-testid' to all interactive elements."
+  ],
+  "instructions_to_main_agent": "You are building a Trust-First Marketplace. Your design choices should prioritize clarity and credibility over flashiness. Use the provided image URLs for the hero and app cards. Implement the 'Trust Score' as a core component that appears on every app listing. Use the 'Plus Jakarta Sans' font for a modern B2B look if possible, otherwise fallback to system sans-serif but keep the weights bold for headings."
+}
