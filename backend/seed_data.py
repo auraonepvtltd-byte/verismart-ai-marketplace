@@ -301,19 +301,67 @@ async def seed_database():
     await db.reviews.insert_many(reviews)
     print(f"Created {len(reviews)} sample reviews")
     
+    # Create sample affiliate clicks
+    affiliate_clicks = [
+        {
+            "id": str(uuid.uuid4()),
+            "affiliate_code": "BUY2024X",
+            "visitor_ip": "192.168.1.1",
+            "clicked_at": (datetime.now(timezone.utc) - timedelta(days=10)).isoformat(),
+            "converted": False
+        },
+        {
+            "id": str(uuid.uuid4()),
+            "affiliate_code": "BUY2024X",
+            "visitor_ip": "192.168.1.2",
+            "clicked_at": (datetime.now(timezone.utc) - timedelta(days=5)).isoformat(),
+            "converted": True
+        },
+        {
+            "id": str(uuid.uuid4()),
+            "affiliate_code": "BUY2024X",
+            "visitor_ip": "192.168.1.3",
+            "clicked_at": (datetime.now(timezone.utc) - timedelta(days=3)).isoformat(),
+            "converted": True
+        },
+        {
+            "id": str(uuid.uuid4()),
+            "affiliate_code": "SELL2024",
+            "visitor_ip": "192.168.1.4",
+            "clicked_at": (datetime.now(timezone.utc) - timedelta(days=12)).isoformat(),
+            "converted": False
+        },
+        {
+            "id": str(uuid.uuid4()),
+            "affiliate_code": "SELL2024",
+            "visitor_ip": "192.168.1.5",
+            "clicked_at": (datetime.now(timezone.utc) - timedelta(days=8)).isoformat(),
+            "converted": False
+        }
+    ]
+    
+    await db.affiliate_clicks.insert_many(affiliate_clicks)
+    print(f"Created {len(affiliate_clicks)} sample affiliate clicks")
+    
     print("\n" + "="*60)
-    print("PHASE 2 - Sample login credentials:")
+    print("AFFILIATE SYSTEM - Sample login credentials:")
     print("="*60)
-    print("Verified Seller: seller@example.com / password123")
-    print("Unverified Seller: newseller@example.com / password123")
-    print("Buyer 1: buyer@example.com / password123 (has purchases & reviews)")
-    print("Buyer 2: buyer2@example.com / password123 (has purchases & reviews)")
-    print("Admin: admin@example.com / admin123")
+    print("Verified Seller (Affiliate): seller@example.com / password123")
+    print("  Affiliate Code: SELL2024")
+    print("  Balance: $15.99")
+    print("\nBuyer 1 (Affiliate): buyer@example.com / password123")
+    print("  Affiliate Code: BUY2024X")
+    print("  Balance: $4.00")
+    print("  Referred: 1 sale")
+    print("\nBuyer 2: buyer2@example.com / password123")
+    print("\nAdmin: admin@example.com / admin123")
     print("="*60)
     print("\nFeatures seeded:")
     print("✓ Seller verification (1 verified, 1 unverified)")
     print("✓ Reviews & ratings (4 reviews across 3 apps)")
-    print("✓ Commission data (20% platform fee on all purchases)")
+    print("✓ Commission data (20% platform fee)")
+    print("✓ Affiliate system (2 affiliates, 5 clicks, 1 conversion)")
+    print("✓ Affiliate commission tracking ($4.00 earned)")
     print("="*60)
     print("\nDatabase seeding completed successfully!")
     
