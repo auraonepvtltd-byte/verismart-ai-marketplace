@@ -62,7 +62,7 @@ async def seed_database():
             "email": "newseller@example.com",
             "password_hash": pwd_context.hash("password123"),
             "role": "seller",
-            "is_verified": False,
+            "is_verified": True,
             "is_affiliate": False,
             "affiliate_code": None,
             "affiliate_balance": 0.0,
