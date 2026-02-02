@@ -70,24 +70,6 @@ function Marketplace() {
     fetchApps(value === 'all' ? null : value);
   };
 
-  const handleBecomeAffiliate = async () => {
-    try {
-      const token = localStorage.getItem('token');
-      await axios.post(`${API}/users/become-affiliate`, {}, {
-        headers: { Authorization: `Bearer ${token}` }
-      });
-      
-      // Update user data
-      const updatedUser = { ...user, is_affiliate: true };
-      setUser(updatedUser);
-      localStorage.setItem('user', JSON.stringify(updatedUser));
-      
-      toast.success('You are now an affiliate! Welcome to the program.');
-    } catch (error) {
-      toast.error('Failed to become affiliate. Please try again.');
-    }
-  };
-
   const handleLogout = () => {
     localStorage.removeItem('user');
     navigate('/');
