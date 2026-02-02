@@ -673,6 +673,120 @@ async def get_all_sellers():
     
     return [UserResponse(**seller) for seller in sellers]
 
+# ==================== AFFILIATE ROUTES ====================
+
+@api_router.post("/affiliate/join", response_model=dict)
+async def join_affiliate_program(user_id: str):
+    """User becomes an affiliate"""
+    user = await db.users.find_one({"id": user_id}, {"_id": 0})
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+    
+    if user.get('is_affiliate'):
+        raise HTTPException(status_code=400, detail="Already an affiliate")
+    
+    # Generate unique affiliate code
+    affiliate_code = generate_affiliate_code()
+    
+    # Ensure code is unique
+    while await db.users.find_one({"affiliate_code": affiliate_code}, {"_id": 0}):
+        affiliate_code = generate_affiliate_code()
+    
+    # Update user
+    await db.users.update_one(
+        {"id": user_id},
+        {"$set": {
+            "is_affiliate": True,
+            "affiliate_code": affiliate_code,
+            "affiliate_balance": 0.0,
+            "affiliate_joined_date": datetime.now(timezone.utc).isoformat()
+        }}
+    )
+    
+    logging.info(f"[AFFILIATE] New affiliate: {user['email']} - Code: {affiliate_code}")
+    
+    return {
+        "message": "Successfully joined affiliate program",
+        "affiliate_code": affiliate_code
+    }
+
+@api_router.get("/affiliate/stats/{user_id}", response_model=AffiliateStats)
+async def get_affiliate_stats(user_id: str):
+    """Get affiliate statistics"""
+    user = await db.users.find_one({"id": user_id}, {"_id": 0})
+    if not user or not user.get('is_affiliate'):
+        raise HTTPException(status_code=404, detail="Affiliate not found")
+    
+    affiliate_code = user['affiliate_code']
+    
+    # Get click stats
+    total_clicks = await db.affiliate_clicks.count_documents({"affiliate_code": affiliate_code})
+    total_conversions = await db.affiliate_clicks.count_documents({"affiliate_code": affiliate_code, "converted": True})
+    
+    # Get purchase stats
+    purchases = await db.purchases.find({"affiliate_code": affiliate_code}, {"_id": 0}).to_list(1000)
+    total_sales = len(purchases)
+    total_commission = sum(p.get('affiliate_commission', 0) for p in purchases)
+    
+    conversion_rate = (total_conversions / total_clicks * 100) if total_clicks > 0 else 0.0
+    
+    return AffiliateStats(
+        total_clicks=total_clicks,
+        total_conversions=total_conversions,
+        total_sales=total_sales,
+        total_commission=round(total_commission, 2),
+        pending_balance=user.get('affiliate_balance', 0.0),
+        conversion_rate=round(conversion_rate, 1)
+    )
+
+@api_router.post("/affiliate/track-click", response_model=dict)
+async def track_affiliate_click(click_data: AffiliateClickTrack):
+    """Track affiliate click"""
+    # Verify affiliate exists
+    affiliate = await db.users.find_one({"affiliate_code": click_data.affiliate_code, "is_affiliate": True}, {"_id": 0})
+    if not affiliate:
+        raise HTTPException(status_code=404, detail="Invalid affiliate code")
+    
+    # Create click record
+    click = AffiliateClick(
+        affiliate_code=click_data.affiliate_code,
+        visitor_ip=click_data.visitor_ip,
+        converted=False
+    )
+    
+    doc = click.model_dump()
+    doc['clicked_at'] = doc['clicked_at'].isoformat()
+    await db.affiliate_clicks.insert_one(doc)
+    
+    return {"message": "Click tracked successfully"}
+
+@api_router.get("/affiliate/purchases/{user_id}")
+async def get_affiliate_purchases(user_id: str):
+    """Get purchases made through affiliate link"""
+    user = await db.users.find_one({"id": user_id}, {"_id": 0})
+    if not user or not user.get('is_affiliate'):
+        raise HTTPException(status_code=404, detail="Affiliate not found")
+    
+    affiliate_code = user['affiliate_code']
+    
+    # Get purchases with affiliate code
+    purchases = await db.purchases.find({"affiliate_code": affiliate_code}, {"_id": 0}).to_list(1000)
+    
+    # Get app details for each purchase
+    result = []
+    for purchase in purchases:
+        app = await db.ai_apps.find_one({"id": purchase['app_id']}, {"_id": 0, "name": 1, "pricing_amount": 1})
+        buyer = await db.users.find_one({"id": purchase['buyer_id']}, {"_id": 0, "email": 1})
+        
+        purchase['purchased_at'] = datetime.fromisoformat(purchase['purchased_at'])
+        result.append({
+            **purchase,
+            "app_name": app.get('name', 'Unknown') if app else 'Unknown',
+            "buyer_email": buyer.get('email', 'Unknown') if buyer else 'Unknown'
+        })
+    
+    return result
+
 # ==================== ROOT ROUTE ====================
 
 @api_router.get("/")
