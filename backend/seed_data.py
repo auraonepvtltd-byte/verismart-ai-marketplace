@@ -202,8 +202,11 @@ async def seed_database():
             "buyer_id": buyer1_id,
             "app_id": app1_id,
             "gross_amount": 49.99,
-            "commission_amount": round(49.99 * PLATFORM_COMMISSION_RATE, 2),
-            "seller_earnings": round(49.99 * (1 - PLATFORM_COMMISSION_RATE), 2),
+            "commission_amount": round(49.99 * 0.20, 2),
+            "seller_earnings": round(49.99 * 0.80, 2),
+            "affiliate_code": None,
+            "affiliate_commission": 0.0,
+            "platform_commission": round(49.99 * 0.20, 2),
             "status": "completed",
             "purchased_at": (datetime.now(timezone.utc) - timedelta(days=20)).isoformat()
         },
@@ -212,8 +215,11 @@ async def seed_database():
             "buyer_id": buyer1_id,
             "app_id": app2_id,
             "gross_amount": 29.99,
-            "commission_amount": round(29.99 * PLATFORM_COMMISSION_RATE, 2),
-            "seller_earnings": round(29.99 * (1 - PLATFORM_COMMISSION_RATE), 2),
+            "commission_amount": round(29.99 * 0.20, 2),
+            "seller_earnings": round(29.99 * 0.80, 2),
+            "affiliate_code": None,
+            "affiliate_commission": 0.0,
+            "platform_commission": round(29.99 * 0.20, 2),
             "status": "completed",
             "purchased_at": (datetime.now(timezone.utc) - timedelta(days=15)).isoformat()
         },
@@ -222,8 +228,11 @@ async def seed_database():
             "buyer_id": buyer2_id,
             "app_id": app4_id,
             "gross_amount": 39.99,
-            "commission_amount": round(39.99 * PLATFORM_COMMISSION_RATE, 2),
-            "seller_earnings": round(39.99 * (1 - PLATFORM_COMMISSION_RATE), 2),
+            "commission_amount": round(39.99 * 0.20, 2),
+            "seller_earnings": round(39.99 * 0.80, 2),
+            "affiliate_code": "BUY2024X",  # Via buyer1's affiliate link
+            "affiliate_commission": round(39.99 * 0.10, 2),
+            "platform_commission": round(39.99 * 0.10, 2),
             "status": "completed",
             "purchased_at": (datetime.now(timezone.utc) - timedelta(days=3)).isoformat()
         }
