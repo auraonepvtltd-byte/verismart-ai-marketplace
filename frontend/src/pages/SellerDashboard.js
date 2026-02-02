@@ -106,7 +106,7 @@ export default function SellerDashboard() {
         </div>
 
         {/* Stats */}
-        <div className="grid md:grid-cols-3 gap-6 mb-8">
+        <div className="grid md:grid-cols-4 gap-6 mb-8">
           <div className="bg-white border border-slate-200 rounded-xl p-6">
             <div className="text-3xl font-bold text-slate-900 mb-1">{apps.length}</div>
             <div className="text-sm text-slate-600">Total Apps</div>
@@ -123,7 +123,44 @@ export default function SellerDashboard() {
             </div>
             <div className="text-sm text-slate-600">Active Listings</div>
           </div>
+          <div className="bg-white border border-slate-200 rounded-xl p-6">
+            <div className="text-3xl font-bold text-indigo-600 mb-1">
+              {user?.is_verified ? 'Verified' : 'Unverified'}
+            </div>
+            <div className="text-sm text-slate-600">Account Status</div>
+          </div>
         </div>
+
+        {/* Earnings Summary */}
+        {earnings && (
+          <div className="bg-white border border-slate-200 rounded-xl p-8 mb-8">
+            <h2 className="text-2xl font-bold text-slate-900 mb-6">Earnings Summary</h2>
+            <div className="grid md:grid-cols-4 gap-6">
+              <div>
+                <div className="text-sm text-slate-600 mb-1">Total Sales</div>
+                <div className="text-2xl font-bold text-slate-900">{earnings.total_sales}</div>
+              </div>
+              <div>
+                <div className="text-sm text-slate-600 mb-1">Gross Revenue</div>
+                <div className="text-2xl font-bold text-slate-900">${earnings.total_gross_revenue}</div>
+              </div>
+              <div>
+                <div className="text-sm text-slate-600 mb-1">Platform Commission (20%)</div>
+                <div className="text-2xl font-bold text-amber-600">-${earnings.total_commission}</div>
+              </div>
+              <div>
+                <div className="text-sm text-slate-600 mb-1">Net Earnings</div>
+                <div className="text-2xl font-bold text-emerald-600">${earnings.total_net_earnings}</div>
+              </div>
+            </div>
+            <div className="mt-6 p-4 bg-amber-50 border border-amber-200 rounded-lg">
+              <p className="text-sm text-amber-800">
+                <strong>Note:</strong> Platform charges a {(earnings.commission_rate * 100).toFixed(0)}% commission on all sales. 
+                This covers payment processing, trust verification, and platform maintenance.
+              </p>
+            </div>
+          </div>
+        )}
 
         {/* Apps Grid */}
         {loading ? (
