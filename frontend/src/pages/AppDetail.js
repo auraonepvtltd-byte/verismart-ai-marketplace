@@ -8,6 +8,7 @@ import TrustBadge from "@/components/TrustBadge";
 import VerifiedBadge from "@/components/VerifiedBadge";
 import StarRating, { InteractiveStarRating } from "@/components/StarRating";
 import { toast } from "sonner";
+import { getAffiliateCode } from "@/utils/affiliate";
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 const API = `${BACKEND_URL}/api`;
