@@ -32,6 +32,7 @@ async def seed_database():
     await db.ai_apps.delete_many({})
     await db.purchases.delete_many({})
     await db.reviews.delete_many({})
+    await db.affiliate_clicks.delete_many({})
     print("Cleared existing data")
     
     # Create sample users
