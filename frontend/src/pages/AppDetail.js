@@ -92,15 +92,23 @@ export default function AppDetail() {
 
     setPurchasing(true);
     try {
+      const affiliateCode = getAffiliateCode();
+      
       await axios.post(`${API}/purchases`, {
         app_id: app.id,
-        buyer_id: user.id
+        buyer_id: user.id,
+        affiliate_code: affiliateCode
       });
       
       const commission = (app.pricing_amount * COMMISSION_RATE).toFixed(2);
       const sellerEarnings = (app.pricing_amount * (1 - COMMISSION_RATE)).toFixed(2);
       
-      toast.success(`Purchase successful! (Platform fee: $${commission}, Seller receives: $${sellerEarnings})`);
+      if (affiliateCode) {
+        toast.success(`Purchase successful! Affiliate earned commission.`);
+      } else {
+        toast.success(`Purchase successful! (Platform fee: $${commission}, Seller receives: $${sellerEarnings})`);
+      }
+      
       setHasPurchased(true);
       navigate("/my-purchases");
     } catch (error) {
