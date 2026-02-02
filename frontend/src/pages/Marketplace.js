@@ -94,6 +94,28 @@ function Marketplace() {
     toast.success('Logged out successfully');
   };
 
+  const handleBecomeAffiliate = async () => {
+    if (!user) return;
+    
+    try {
+      const response = await axios.post(`${API}/affiliate/join?user_id=${user.id}`);
+      toast.success(response.data.message);
+      
+      // Update user in localStorage
+      const updatedUser = {
+        ...user,
+        is_affiliate: true,
+        affiliate_code: response.data.affiliate_code
+      };
+      localStorage.setItem('user', JSON.stringify(updatedUser));
+      setUser(updatedUser);
+      
+      navigate('/affiliate');
+    } catch (error) {
+      toast.error(error.response?.data?.detail || 'Failed to join affiliate program');
+    }
+  };
+
   return (
     <div className="min-h-screen bg-slate-50">
       <nav className="border-b border-slate-200 bg-white">
