@@ -27,12 +27,21 @@ pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 
 # Platform commission rate
 PLATFORM_COMMISSION_RATE = 0.20  # 20%
+AFFILIATE_COMMISSION_RATE = 0.10  # 10% of sale (half of platform commission)
 
 # Create the main app without a prefix
 app = FastAPI()
 
 # Create a router with the /api prefix
 api_router = APIRouter(prefix="/api")
+
+# ==================== HELPER FUNCTIONS ====================
+
+def generate_affiliate_code() -> str:
+    """Generate a unique 8-character affiliate code"""
+    import string
+    chars = string.ascii_uppercase + string.digits
+    return ''.join(random.choice(chars) for _ in range(8))
 
 # ==================== MODELS ====================
 
