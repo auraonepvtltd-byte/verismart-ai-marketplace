@@ -52,6 +52,10 @@ class User(BaseModel):
     password_hash: str
     role: str
     is_verified: bool = False
+    is_affiliate: bool = False
+    affiliate_code: Optional[str] = None
+    affiliate_balance: float = 0.0
+    affiliate_joined_date: Optional[datetime] = None
     account_created_date: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
 class UserResponse(BaseModel):
@@ -59,6 +63,10 @@ class UserResponse(BaseModel):
     email: str
     role: str
     is_verified: bool
+    is_affiliate: bool
+    affiliate_code: Optional[str]
+    affiliate_balance: float
+    affiliate_joined_date: Optional[datetime]
     account_created_date: datetime
 
 class AIAppCreate(BaseModel):
