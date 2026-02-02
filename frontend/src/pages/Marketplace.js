@@ -1,17 +1,19 @@
 import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
 import axios from 'axios';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Shield, LogOut, ShoppingBag } from 'lucide-react';
+import { Shield, LogOut, ShoppingBag, TrendingUp } from 'lucide-react';
 import AppCard from '@/components/AppCard';
 import { toast } from 'sonner';
+import { setAffiliateCode, trackAffiliateClick } from '@/utils/affiliate';
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 const API = `${BACKEND_URL}/api`;
 
 function Marketplace() {
   const navigate = useNavigate();
+  const location = useLocation();
   const [apps, setApps] = useState([]);
   const [categories, setCategories] = useState([]);
   const [selectedCategory, setSelectedCategory] = useState('all');
@@ -23,6 +25,19 @@ function Marketplace() {
     if (userData) {
       setUser(JSON.parse(userData));
     }
+    
+    // Check for affiliate code in URL
+    const params = new URLSearchParams(location.search);
+    const refCode = params.get('ref');
+    if (refCode) {
+      setAffiliateCode(refCode);
+      trackAffiliateClick(refCode, BACKEND_URL).catch(err => {
+        console.error('Failed to track affiliate click:', err);
+      });
+      // Remove ref from URL for clean UX
+      navigate('/marketplace', { replace: true });
+    }
+    
     fetchCategories();
     fetchApps();
     // eslint-disable-next-line react-hooks/exhaustive-deps
