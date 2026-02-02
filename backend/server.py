@@ -458,21 +458,65 @@ Be professional and factual. No marketing language."""
 
 # ==================== AUTH ROUTES ====================
 
+@api_router.post("/auth/send-otp", response_model=dict)
+async def send_otp(otp_request: OTPRequest):
+    """Send OTP to email for verification"""
+    email = otp_request.email
+    
+    # Check rate limiting - can only resend after 60 seconds
+    recent_otp = await db.otp_records.find_one(
+        {
+            "email": email,
+            "created_at": {"$gte": (datetime.now(timezone.utc) - timedelta(seconds=OTP_RATE_LIMIT_SECONDS)).isoformat()}
+        },
+        {"_id": 0}
+    )
+    
+    if recent_otp:
+        time_left = OTP_RATE_LIMIT_SECONDS - (datetime.now(timezone.utc) - datetime.fromisoformat(recent_otp['created_at'])).seconds
+        raise HTTPException(
+            status_code=429, 
+            detail=f"Please wait {time_left} seconds before requesting another OTP"
+        )
+    
+    # Generate and hash OTP
+    otp = generate_otp()
+    otp_hash = hash_otp(otp)
+    
+    # Send email
+    email_sent = await send_otp_email(email, otp)
+    if not email_sent:
+        raise HTTPException(status_code=500, detail="Failed to send OTP email. Please try again.")
+    
+    # Store OTP record
+    otp_record = OTPRecord(
+        email=email,
+        otp_hash=otp_hash,
+        expires_at=datetime.now(timezone.utc) + timedelta(minutes=OTP_EXPIRY_MINUTES)
+    )
+    
+    doc = otp_record.model_dump()
+    doc['created_at'] = doc['created_at'].isoformat()
+    doc['expires_at'] = doc['expires_at'].isoformat()
+    await db.otp_records.insert_one(doc)
+    
+    return {
+        "message": "OTP sent to your email. Please check your inbox.",
+        "expires_in_minutes": OTP_EXPIRY_MINUTES
+    }
+
 @api_router.post("/auth/signup", response_model=dict)
 async def signup(user_data: UserSignup):
+    """User signup - creates unverified account"""
     # Check if user exists
     existing = await db.users.find_one({"email": user_data.email}, {"_id": 0})
     if existing:
         raise HTTPException(status_code=400, detail="Email already registered")
     
-    # Generate mock OTP
-    otp = str(random.randint(100000, 999999))
-    logging.info(f"[MOCK OTP] Email: {user_data.email}, OTP: {otp}")
-    
     # Hash password
     password_hash = pwd_context.hash(user_data.password)
     
-    # Create user
+    # Create unverified user
     user = User(
         email=user_data.email,
         password_hash=password_hash,
@@ -482,23 +526,79 @@ async def signup(user_data: UserSignup):
     
     doc = user.model_dump()
     doc['account_created_date'] = doc['account_created_date'].isoformat()
+    if doc.get('affiliate_joined_date'):
+        doc['affiliate_joined_date'] = doc['affiliate_joined_date'].isoformat()
     await db.users.insert_one(doc)
     
-    return {"message": "Signup successful. OTP sent to email (check console).", "otp": otp, "email": user_data.email}
+    # Trigger OTP send
+    await send_otp(OTPRequest(email=user_data.email))
+    
+    return {
+        "message": "Account created. OTP sent to your email for verification.",
+        "email": user_data.email,
+        "user_id": user.id
+    }
 
 @api_router.post("/auth/verify-otp", response_model=dict)
 async def verify_otp(otp_data: OTPVerify):
-    # Mock OTP verification - accept any 6-digit OTP
-    if len(otp_data.otp) == 6 and otp_data.otp.isdigit():
-        user_doc = await db.users.find_one({"email": otp_data.email}, {"_id": 0})
-        if user_doc:
-            user_doc['account_created_date'] = datetime.fromisoformat(user_doc['account_created_date'])
-            user = UserResponse(**user_doc)
-            return {"message": "OTP verified", "user": user.model_dump()}
-        else:
-            raise HTTPException(status_code=404, detail="User not found")
-    else:
-        raise HTTPException(status_code=400, detail="Invalid OTP")
+    """Verify OTP and mark user as verified"""
+    # Get latest OTP record for this email
+    otp_record = await db.otp_records.find_one(
+        {"email": otp_data.email, "verified": False},
+        {"_id": 0},
+        sort=[("created_at", -1)]
+    )
+    
+    if not otp_record:
+        raise HTTPException(status_code=404, detail="No pending OTP found. Please request a new one.")
+    
+    # Check expiry
+    expires_at = datetime.fromisoformat(otp_record['expires_at'])
+    if datetime.now(timezone.utc) > expires_at:
+        raise HTTPException(status_code=400, detail="OTP expired. Please request a new one.")
+    
+    # Check attempts (max 3)
+    if otp_record['attempts'] >= 3:
+        raise HTTPException(status_code=400, detail="Too many failed attempts. Please request a new OTP.")
+    
+    # Verify OTP
+    if not verify_otp_hash(otp_data.otp, otp_record['otp_hash']):
+        # Increment attempts
+        await db.otp_records.update_one(
+            {"id": otp_record['id']},
+            {"$inc": {"attempts": 1}}
+        )
+        remaining = 3 - (otp_record['attempts'] + 1)
+        raise HTTPException(
+            status_code=400, 
+            detail=f"Invalid OTP. {remaining} attempts remaining."
+        )
+    
+    # Mark OTP as verified
+    await db.otp_records.update_one(
+        {"id": otp_record['id']},
+        {"$set": {"verified": True}}
+    )
+    
+    # Mark user as verified
+    await db.users.update_one(
+        {"email": otp_data.email},
+        {"$set": {"is_verified": True}}
+    )
+    
+    # Get user data
+    user_doc = await db.users.find_one({"email": otp_data.email}, {"_id": 0})
+    if user_doc:
+        user_doc['account_created_date'] = datetime.fromisoformat(user_doc['account_created_date'])
+        if user_doc.get('affiliate_joined_date'):
+            user_doc['affiliate_joined_date'] = datetime.fromisoformat(user_doc['affiliate_joined_date'])
+        user = UserResponse(**user_doc)
+        return {
+            "message": "Email verified successfully",
+            "user": user.model_dump()
+        }
+    
+    raise HTTPException(status_code=404, detail="User not found")
 
 @api_router.post("/auth/login", response_model=dict)
 async def login(login_data: UserLogin):
@@ -509,7 +609,16 @@ async def login(login_data: UserLogin):
     if not pwd_context.verify(login_data.password, user_doc['password_hash']):
         raise HTTPException(status_code=401, detail="Invalid credentials")
     
+    # Check if user is verified
+    if not user_doc.get('is_verified', False):
+        raise HTTPException(
+            status_code=403, 
+            detail="Email not verified. Please verify your email first."
+        )
+    
     user_doc['account_created_date'] = datetime.fromisoformat(user_doc['account_created_date'])
+    if user_doc.get('affiliate_joined_date'):
+        user_doc['affiliate_joined_date'] = datetime.fromisoformat(user_doc['affiliate_joined_date'])
     user = UserResponse(**user_doc)
     return {"message": "Login successful", "user": user.model_dump()}
 
