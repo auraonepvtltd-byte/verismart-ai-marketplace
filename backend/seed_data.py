@@ -1,6 +1,8 @@
 """
-Seed script to populate the database with sample AI apps
-Run: python seed_data.py
+Updated seed script with Phase 2 features:
+- Seller verification
+- Reviews and ratings
+- Commission data in purchases
 """
 import asyncio
 from motor.motor_asyncio import AsyncIOMotorClient
@@ -15,6 +17,7 @@ ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
 
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
+PLATFORM_COMMISSION_RATE = 0.20
 
 async def seed_database():
     # Connect to MongoDB
@@ -22,18 +25,21 @@ async def seed_database():
     client = AsyncIOMotorClient(mongo_url)
     db = client[os.environ['DB_NAME']]
     
-    print("Seeding database with sample data...")
+    print("Seeding database with Phase 2 data...")
     
     # Clear existing data
     await db.users.delete_many({})
     await db.ai_apps.delete_many({})
     await db.purchases.delete_many({})
+    await db.reviews.delete_many({})
     print("Cleared existing data")
     
     # Create sample users
     seller1_id = str(uuid.uuid4())
     seller2_id = str(uuid.uuid4())
     buyer1_id = str(uuid.uuid4())
+    buyer2_id = str(uuid.uuid4())
+    admin_id = str(uuid.uuid4())
     
     users = [
         {
@@ -41,6 +47,7 @@ async def seed_database():
             "email": "seller@example.com",
             "password_hash": pwd_context.hash("password123"),
             "role": "seller",
+            "is_verified": True,  # Verified seller
             "account_created_date": (datetime.now(timezone.utc) - timedelta(days=60)).isoformat()
         },
         {
@@ -48,6 +55,7 @@ async def seed_database():
             "email": "newseller@example.com",
             "password_hash": pwd_context.hash("password123"),
             "role": "seller",
+            "is_verified": False,  # Unverified seller
             "account_created_date": (datetime.now(timezone.utc) - timedelta(days=15)).isoformat()
         },
         {
@@ -55,18 +63,41 @@ async def seed_database():
             "email": "buyer@example.com",
             "password_hash": pwd_context.hash("password123"),
             "role": "buyer",
+            "is_verified": False,
             "account_created_date": (datetime.now(timezone.utc) - timedelta(days=30)).isoformat()
+        },
+        {
+            "id": buyer2_id,
+            "email": "buyer2@example.com",
+            "password_hash": pwd_context.hash("password123"),
+            "role": "buyer",
+            "is_verified": False,
+            "account_created_date": (datetime.now(timezone.utc) - timedelta(days=45)).isoformat()
+        },
+        {
+            "id": admin_id,
+            "email": "admin@example.com",
+            "password_hash": pwd_context.hash("admin123"),
+            "role": "admin",
+            "is_verified": True,
+            "account_created_date": (datetime.now(timezone.utc) - timedelta(days=365)).isoformat()
         }
     ]
     
     await db.users.insert_many(users)
     print(f"Created {len(users)} sample users")
     
-    # Create sample AI apps with different trust scores
+    # Create sample AI apps
+    app1_id = str(uuid.uuid4())
+    app2_id = str(uuid.uuid4())
+    app3_id = str(uuid.uuid4())
+    app4_id = str(uuid.uuid4())
+    
     apps = [
         {
-            "id": str(uuid.uuid4()),
+            "id": app1_id,
             "seller_id": seller1_id,
+            "seller_is_verified": True,
             "name": "SmartChat Pro",
             "category": "Chatbot",
             "description": "An advanced AI chatbot powered by GPT technology. Features include multi-language support, sentiment analysis, custom training on your data, and seamless integration with popular platforms. Perfect for customer service, lead generation, and user engagement.",
@@ -75,13 +106,16 @@ async def seed_database():
             "pricing_amount": 49.99,
             "trust_score": 80,
             "risk_level": "Verified Safe",
-            "ai_explanation": "This app scores highly due to its comprehensive description, working demo link, and experienced seller with a 60-day track record. The pricing is clear and reasonable for the monthly subscription model. Buyers can trust this app has been properly vetted.",
+            "ai_explanation": "This app scores highly due to its comprehensive description, working demo link, and experienced verified seller with a 60-day track record. The pricing is clear and reasonable for the monthly subscription model. Buyers can trust this app has been properly vetted.",
             "status": "active",
+            "average_rating": 4.5,
+            "review_count": 2,
             "created_at": (datetime.now(timezone.utc) - timedelta(days=45)).isoformat()
         },
         {
-            "id": str(uuid.uuid4()),
+            "id": app2_id,
             "seller_id": seller1_id,
+            "seller_is_verified": True,
             "name": "ResumeCraft AI",
             "category": "Resume",
             "description": "AI-powered resume builder that helps you create professional resumes in minutes. Includes ATS optimization, industry-specific templates, and personalized suggestions.",
@@ -90,13 +124,16 @@ async def seed_database():
             "pricing_amount": 29.99,
             "trust_score": 70,
             "risk_level": "Verified Safe",
-            "ai_explanation": "A solid offering with clear value proposition and demo access. The established seller and transparent one-time pricing contribute to the trustworthiness. Minor deductions for shorter description length, but overall a safe choice for buyers.",
+            "ai_explanation": "A solid offering with clear value proposition and demo access. The verified seller and transparent one-time pricing contribute to the trustworthiness. Minor deductions for shorter description length, but overall a safe choice for buyers.",
             "status": "active",
+            "average_rating": 4.0,
+            "review_count": 1,
             "created_at": (datetime.now(timezone.utc) - timedelta(days=30)).isoformat()
         },
         {
-            "id": str(uuid.uuid4()),
+            "id": app3_id,
             "seller_id": seller2_id,
+            "seller_is_verified": False,
             "name": "Marketing Genius",
             "category": "Marketing",
             "description": "Revolutionary AI tool that will transform your marketing! Get amazing results fast with our groundbreaking technology.",
@@ -105,13 +142,16 @@ async def seed_database():
             "pricing_amount": 199.99,
             "trust_score": 40,
             "risk_level": "Medium Risk",
-            "ai_explanation": "This app raises some concerns: vague marketing claims ('revolutionary', 'amazing', 'groundbreaking'), no demo provided, relatively new seller (15 days), and high pricing without clear justification. Buyers should exercise caution and request more details before purchasing.",
+            "ai_explanation": "This app raises some concerns: vague marketing claims, no demo provided, unverified seller, and high pricing without clear justification. Buyers should exercise caution and request more details before purchasing.",
             "status": "active",
+            "average_rating": 0.0,
+            "review_count": 0,
             "created_at": (datetime.now(timezone.utc) - timedelta(days=10)).isoformat()
         },
         {
-            "id": str(uuid.uuid4()),
+            "id": app4_id,
             "seller_id": seller2_id,
+            "seller_is_verified": False,
             "name": "ContentFlow AI",
             "category": "Content Creation",
             "description": "AI content generator for blogs, social media, and marketing materials. Create engaging content quickly with our intelligent writing assistant.",
@@ -120,8 +160,10 @@ async def seed_database():
             "pricing_amount": 39.99,
             "trust_score": 50,
             "risk_level": "Medium Risk",
-            "ai_explanation": "Moderate trust score due to new seller account and missing demo. The description is adequate but could be more detailed. Pricing appears reasonable. Buyers should verify functionality before committing to a subscription.",
+            "ai_explanation": "Moderate trust score due to unverified seller and missing demo. The description is adequate but could be more detailed. Pricing appears reasonable. Buyers should verify functionality before committing to a subscription.",
             "status": "active",
+            "average_rating": 3.5,
+            "review_count": 1,
             "created_at": (datetime.now(timezone.utc) - timedelta(days=5)).isoformat()
         }
     ]
@@ -129,9 +171,121 @@ async def seed_database():
     await db.ai_apps.insert_many(apps)
     print(f"Created {len(apps)} sample AI apps")
     
-    print("\nSample login credentials:")
-    print("Seller: seller@example.com / password123")
-    print("Buyer: buyer@example.com / password123")
+    # Create sample purchases with commission data
+    purchase1_id = str(uuid.uuid4())
+    purchase2_id = str(uuid.uuid4())
+    purchase3_id = str(uuid.uuid4())
+    
+    purchases = [
+        {
+            "id": purchase1_id,
+            "buyer_id": buyer1_id,
+            "app_id": app1_id,
+            "gross_amount": 49.99,
+            "commission_amount": round(49.99 * PLATFORM_COMMISSION_RATE, 2),
+            "seller_earnings": round(49.99 * (1 - PLATFORM_COMMISSION_RATE), 2),
+            "status": "completed",
+            "purchased_at": (datetime.now(timezone.utc) - timedelta(days=20)).isoformat()
+        },
+        {
+            "id": purchase2_id,
+            "buyer_id": buyer1_id,
+            "app_id": app2_id,
+            "gross_amount": 29.99,
+            "commission_amount": round(29.99 * PLATFORM_COMMISSION_RATE, 2),
+            "seller_earnings": round(29.99 * (1 - PLATFORM_COMMISSION_RATE), 2),
+            "status": "completed",
+            "purchased_at": (datetime.now(timezone.utc) - timedelta(days=15)).isoformat()
+        },
+        {
+            "id": purchase3_id,
+            "buyer_id": buyer2_id,
+            "app_id": app4_id,
+            "gross_amount": 39.99,
+            "commission_amount": round(39.99 * PLATFORM_COMMISSION_RATE, 2),
+            "seller_earnings": round(39.99 * (1 - PLATFORM_COMMISSION_RATE), 2),
+            "status": "completed",
+            "purchased_at": (datetime.now(timezone.utc) - timedelta(days=3)).isoformat()
+        }
+    ]
+    
+    await db.purchases.insert_many(purchases)
+    print(f"Created {len(purchases)} sample purchases with commission data")
+    
+    # Create sample reviews
+    review1_id = str(uuid.uuid4())
+    review2_id = str(uuid.uuid4())
+    review3_id = str(uuid.uuid4())
+    
+    reviews = [
+        {
+            "id": review1_id,
+            "app_id": app1_id,
+            "buyer_id": buyer1_id,
+            "buyer_email": "buyer@example.com",
+            "rating": 5,
+            "review_text": "Excellent chatbot solution! The AI is very responsive and the integration was seamless. Highly recommend for customer service teams.",
+            "created_at": (datetime.now(timezone.utc) - timedelta(days=18)).isoformat()
+        },
+        {
+            "id": review2_id,
+            "app_id": app1_id,
+            "buyer_id": buyer2_id,
+            "buyer_email": "buyer2@example.com",
+            "rating": 4,
+            "review_text": "Great product overall. The multi-language support is impressive. Could use more customization options though.",
+            "created_at": (datetime.now(timezone.utc) - timedelta(days=2)).isoformat()
+        },
+        {
+            "id": review3_id,
+            "app_id": app2_id,
+            "buyer_id": buyer1_id,
+            "buyer_email": "buyer@example.com",
+            "rating": 4,
+            "review_text": "Solid resume builder with good templates. The ATS optimization feature is very helpful. Worth the one-time price.",
+            "created_at": (datetime.now(timezone.utc) - timedelta(days=12)).isoformat()
+        },
+        {
+            "id": str(uuid.uuid4()),
+            "app_id": app4_id,
+            "buyer_id": buyer2_id,
+            "buyer_email": "buyer2@example.com",
+            "rating": 3.5,
+            "review_text": "Decent content generator but could use more variety in writing styles. Good for basic content needs.",
+            "created_at": (datetime.now(timezone.utc) - timedelta(days=1)).isoformat()
+        }
+    ]
+    
+    # Note: buyer2 needs a purchase for app1 to leave a review
+    purchase4 = {
+        "id": str(uuid.uuid4()),
+        "buyer_id": buyer2_id,
+        "app_id": app1_id,
+        "gross_amount": 49.99,
+        "commission_amount": round(49.99 * PLATFORM_COMMISSION_RATE, 2),
+        "seller_earnings": round(49.99 * (1 - PLATFORM_COMMISSION_RATE), 2),
+        "status": "completed",
+        "purchased_at": (datetime.now(timezone.utc) - timedelta(days=5)).isoformat()
+    }
+    await db.purchases.insert_one(purchase4)
+    
+    await db.reviews.insert_many(reviews)
+    print(f"Created {len(reviews)} sample reviews")
+    
+    print("\n" + "="*60)
+    print("PHASE 2 - Sample login credentials:")
+    print("="*60)
+    print("Verified Seller: seller@example.com / password123")
+    print("Unverified Seller: newseller@example.com / password123")
+    print("Buyer 1: buyer@example.com / password123 (has purchases & reviews)")
+    print("Buyer 2: buyer2@example.com / password123 (has purchases & reviews)")
+    print("Admin: admin@example.com / admin123")
+    print("="*60)
+    print("\nFeatures seeded:")
+    print("✓ Seller verification (1 verified, 1 unverified)")
+    print("✓ Reviews & ratings (4 reviews across 3 apps)")
+    print("✓ Commission data (20% platform fee on all purchases)")
+    print("="*60)
     print("\nDatabase seeding completed successfully!")
     
     client.close()
