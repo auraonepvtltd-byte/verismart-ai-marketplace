@@ -1,5 +1,7 @@
 import { ExternalLink } from 'lucide-react';
 import TrustBadge from './TrustBadge';
+import VerifiedBadge from './VerifiedBadge';
+import StarRating from './StarRating';
 
 export default function AppCard({ app, onClick }) {
   return (
@@ -10,13 +12,22 @@ export default function AppCard({ app, onClick }) {
     >
       <div className="p-6">
         <div className="mb-4">
-          <span className="inline-block px-3 py-1 bg-indigo-100 text-indigo-700 text-xs font-medium rounded-full mb-3">
-            {app.category}
-          </span>
+          <div className="flex items-center gap-2 mb-3">
+            <span className="inline-block px-3 py-1 bg-indigo-100 text-indigo-700 text-xs font-medium rounded-full">
+              {app.category}
+            </span>
+            {app.seller_is_verified && <VerifiedBadge size="small" />}
+          </div>
           <h3 className="text-xl font-bold text-slate-900 mb-2 group-hover:text-indigo-600 transition-colors">
             {app.name}
           </h3>
-          <p className="text-slate-600 text-sm line-clamp-2">{app.description}</p>
+          <p className="text-slate-600 text-sm line-clamp-2 mb-2">{app.description}</p>
+          {app.review_count > 0 && (
+            <div className="flex items-center gap-2 text-sm">
+              <StarRating rating={app.average_rating} showNumber={true} size="small" />
+              <span className="text-slate-500">({app.review_count} reviews)</span>
+            </div>
+          )}
         </div>
 
         <div className="mb-4">
