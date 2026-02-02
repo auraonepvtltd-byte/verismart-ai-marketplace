@@ -24,6 +24,7 @@ export default function SellerDashboard() {
     } else {
       navigate('/auth');
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const fetchSellerApps = async (sellerId) => {
