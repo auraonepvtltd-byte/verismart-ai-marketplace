@@ -10,7 +10,7 @@ import { toast } from 'sonner';
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 const API = `${BACKEND_URL}/api`;
 
-export default function Marketplace() {
+function Marketplace() {
   const navigate = useNavigate();
   const [apps, setApps] = useState([]);
   const [categories, setCategories] = useState([]);
@@ -25,6 +25,7 @@ export default function Marketplace() {
     }
     fetchCategories();
     fetchApps();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const fetchCategories = async () => {
@@ -62,7 +63,6 @@ export default function Marketplace() {
 
   return (
     <div className="min-h-screen bg-slate-50">
-      {/* Navigation */}
       <nav className="border-b border-slate-200 bg-white">
         <div className="max-w-7xl mx-auto px-6 py-4 flex justify-between items-center">
           <div className="flex items-center gap-2">
@@ -104,17 +104,14 @@ export default function Marketplace() {
         </div>
       </nav>
 
-      {/* Main Content */}
       <div className="max-w-7xl mx-auto px-6 py-12">
-        {/* Header */}
         <div className="mb-8">
           <h1 className="text-4xl font-bold text-slate-900 mb-2">Browse AI Apps</h1>
           <p className="text-lg text-slate-600">Discover verified AI tools for your business</p>
         </div>
 
-        {/* Filter */}
         <div className="mb-8">
-          <Label className="text-sm font-medium text-slate-700 mb-2 block">Filter by Category</Label>
+          <label className="text-sm font-medium text-slate-700 mb-2 block">Filter by Category</label>
           <Select value={selectedCategory} onValueChange={handleCategoryChange}>
             <SelectTrigger data-testid="category-filter" className="w-64 rounded-lg border-slate-200">
               <SelectValue />
@@ -129,7 +126,6 @@ export default function Marketplace() {
           </Select>
         </div>
 
-        {/* Apps Grid */}
         {loading ? (
           <div className="text-center py-20">
             <p className="text-slate-600">Loading apps...</p>
@@ -150,6 +146,4 @@ export default function Marketplace() {
   );
 }
 
-const Label = ({ children, className }) => (
-  <label className={className}>{children}</label>
-);
+export default Marketplace;
