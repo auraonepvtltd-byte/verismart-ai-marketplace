@@ -126,6 +126,9 @@ class Purchase(BaseModel):
     gross_amount: float
     commission_amount: float
     seller_earnings: float
+    affiliate_code: Optional[str] = None
+    affiliate_commission: float = 0.0
+    platform_commission: float = 0.0
     status: str = "completed"
     purchased_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
@@ -136,6 +139,9 @@ class PurchaseResponse(BaseModel):
     gross_amount: float
     commission_amount: float
     seller_earnings: float
+    affiliate_code: Optional[str]
+    affiliate_commission: float
+    platform_commission: float
     status: str
     purchased_at: datetime
 
