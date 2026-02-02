@@ -113,6 +113,27 @@ function Marketplace() {
                 Seller Dashboard
               </Button>
             )}
+            {user && user.is_affiliate && (
+              <Button
+                data-testid="nav-affiliate-dashboard-btn"
+                onClick={() => navigate('/affiliate')}
+                variant="outline"
+                className="rounded-full border-slate-200 flex items-center gap-2"
+              >
+                <TrendingUp className="w-4 h-4" />
+                Affiliate Dashboard
+              </Button>
+            )}
+            {user && !user.is_affiliate && (
+              <Button
+                data-testid="become-affiliate-btn"
+                onClick={handleBecomeAffiliate}
+                className="rounded-full bg-emerald-600 hover:bg-emerald-700 text-white flex items-center gap-2"
+              >
+                <TrendingUp className="w-4 h-4" />
+                Become an Affiliate
+              </Button>
+            )}
             {user && (
               <Button
                 data-testid="nav-my-purchases-btn"
