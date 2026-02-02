@@ -47,7 +47,11 @@ async def seed_database():
             "email": "seller@example.com",
             "password_hash": pwd_context.hash("password123"),
             "role": "seller",
-            "is_verified": True,  # Verified seller
+            "is_verified": True,
+            "is_affiliate": True,
+            "affiliate_code": "SELL2024",
+            "affiliate_balance": 15.99,
+            "affiliate_joined_date": (datetime.now(timezone.utc) - timedelta(days=50)).isoformat(),
             "account_created_date": (datetime.now(timezone.utc) - timedelta(days=60)).isoformat()
         },
         {
@@ -55,7 +59,11 @@ async def seed_database():
             "email": "newseller@example.com",
             "password_hash": pwd_context.hash("password123"),
             "role": "seller",
-            "is_verified": False,  # Unverified seller
+            "is_verified": False,
+            "is_affiliate": False,
+            "affiliate_code": None,
+            "affiliate_balance": 0.0,
+            "affiliate_joined_date": None,
             "account_created_date": (datetime.now(timezone.utc) - timedelta(days=15)).isoformat()
         },
         {
@@ -64,6 +72,10 @@ async def seed_database():
             "password_hash": pwd_context.hash("password123"),
             "role": "buyer",
             "is_verified": False,
+            "is_affiliate": True,
+            "affiliate_code": "BUY2024X",
+            "affiliate_balance": 4.0,
+            "affiliate_joined_date": (datetime.now(timezone.utc) - timedelta(days=25)).isoformat(),
             "account_created_date": (datetime.now(timezone.utc) - timedelta(days=30)).isoformat()
         },
         {
@@ -72,6 +84,10 @@ async def seed_database():
             "password_hash": pwd_context.hash("password123"),
             "role": "buyer",
             "is_verified": False,
+            "is_affiliate": False,
+            "affiliate_code": None,
+            "affiliate_balance": 0.0,
+            "affiliate_joined_date": None,
             "account_created_date": (datetime.now(timezone.utc) - timedelta(days=45)).isoformat()
         },
         {
@@ -80,6 +96,10 @@ async def seed_database():
             "password_hash": pwd_context.hash("admin123"),
             "role": "admin",
             "is_verified": True,
+            "is_affiliate": False,
+            "affiliate_code": None,
+            "affiliate_balance": 0.0,
+            "affiliate_joined_date": None,
             "account_created_date": (datetime.now(timezone.utc) - timedelta(days=365)).isoformat()
         }
     ]
