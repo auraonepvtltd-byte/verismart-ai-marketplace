@@ -651,6 +651,37 @@ async def update_app_rating(app_id: str):
 
 # ==================== ADMIN ROUTES ====================
 
+@api_router.get("/admin/dashboard", response_model=AdminDashboardStats)
+async def get_admin_dashboard():
+    """Get admin dashboard statistics"""
+    # User stats
+    total_users = await db.users.count_documents({})
+    total_sellers = await db.users.count_documents({"role": "seller"})
+    total_affiliates = await db.users.count_documents({"is_affiliate": True})
+    
+    # App stats
+    total_apps = await db.ai_apps.count_documents({})
+    active_apps = await db.ai_apps.count_documents({"status": "active"})
+    pending_approvals = await db.ai_apps.count_documents({"approval_status": "pending"})
+    
+    # Purchase stats
+    purchases = await db.purchases.find({}, {"_id": 0}).to_list(10000)
+    total_purchases = len(purchases)
+    total_revenue = sum(p.get('gross_amount', 0) for p in purchases)
+    platform_revenue = sum(p.get('platform_commission', 0) for p in purchases)
+    
+    return AdminDashboardStats(
+        total_users=total_users,
+        total_sellers=total_sellers,
+        total_affiliates=total_affiliates,
+        total_revenue=round(total_revenue, 2),
+        platform_revenue=round(platform_revenue, 2),
+        pending_approvals=pending_approvals,
+        total_apps=total_apps,
+        active_apps=active_apps,
+        total_purchases=total_purchases
+    )
+
 @api_router.post("/admin/verify-seller/{seller_id}", response_model=dict)
 async def verify_seller(seller_id: str):
     """Admin action to manually verify a seller"""
@@ -696,8 +727,164 @@ async def get_all_sellers():
     
     for seller in sellers:
         seller['account_created_date'] = datetime.fromisoformat(seller['account_created_date'])
+        if seller.get('affiliate_joined_date'):
+            seller['affiliate_joined_date'] = datetime.fromisoformat(seller['affiliate_joined_date'])
     
     return [UserResponse(**seller) for seller in sellers]
+
+@api_router.post("/admin/seller-action", response_model=dict)
+async def seller_action(action_request: SellerActionRequest):
+    """Admin action to block/suspend/activate seller"""
+    action = action_request.action
+    seller_id = action_request.seller_id
+    
+    update_data = {}
+    if action == "block":
+        update_data = {"is_blocked": True, "is_suspended": False}
+        message = "Seller blocked successfully"
+    elif action == "suspend":
+        update_data = {"is_suspended": True, "is_blocked": False}
+        message = "Seller suspended successfully"
+    elif action == "activate":
+        update_data = {"is_blocked": False, "is_suspended": False}
+        message = "Seller activated successfully"
+    else:
+        raise HTTPException(status_code=400, detail="Invalid action")
+    
+    result = await db.users.update_one(
+        {"id": seller_id, "role": "seller"},
+        {"$set": update_data}
+    )
+    
+    if result.modified_count == 0:
+        raise HTTPException(status_code=404, detail="Seller not found")
+    
+    # If blocked or suspended, hide all their apps
+    if action in ["block", "suspend"]:
+        await db.ai_apps.update_many(
+            {"seller_id": seller_id},
+            {"$set": {"status": "hidden"}}
+        )
+    
+    return {"message": message}
+
+@api_router.get("/admin/apps", response_model=List[AIAppResponse])
+async def get_all_apps_admin():
+    """Get all apps including hidden ones for admin"""
+    apps = await db.ai_apps.find({}, {"_id": 0}).to_list(1000)
+    
+    for app in apps:
+        app['created_at'] = datetime.fromisoformat(app['created_at'])
+    
+    return [AIAppResponse(**app) for app in apps]
+
+@api_router.post("/admin/app-action", response_model=dict)
+async def app_action(action_request: AppActionRequest):
+    """Admin action to approve/reject/hide/show app or update risk level"""
+    action = action_request.action
+    app_id = action_request.app_id
+    
+    update_data = {}
+    message = ""
+    
+    if action == "approve":
+        update_data = {"approval_status": "approved", "status": "active"}
+        message = "App approved successfully"
+    elif action == "reject":
+        update_data = {"approval_status": "rejected", "status": "hidden"}
+        message = "App rejected"
+    elif action == "hide":
+        update_data = {"status": "hidden"}
+        message = "App hidden"
+    elif action == "show":
+        update_data = {"status": "active"}
+        message = "App made visible"
+    else:
+        raise HTTPException(status_code=400, detail="Invalid action")
+    
+    # Update risk level if provided
+    if action_request.risk_level:
+        update_data["risk_level"] = action_request.risk_level
+        message += f" with risk level: {action_request.risk_level}"
+    
+    result = await db.ai_apps.update_one(
+        {"id": app_id},
+        {"$set": update_data}
+    )
+    
+    if result.modified_count == 0:
+        raise HTTPException(status_code=404, detail="App not found")
+    
+    return {"message": message}
+
+@api_router.get("/admin/purchases")
+async def get_all_purchases_admin():
+    """Get all purchases with details for admin monitoring"""
+    purchases = await db.purchases.find({}, {"_id": 0}).to_list(10000)
+    
+    result = []
+    for purchase in purchases:
+        # Get app and buyer details
+        app = await db.ai_apps.find_one({"id": purchase['app_id']}, {"_id": 0, "name": 1, "seller_id": 1})
+        buyer = await db.users.find_one({"id": purchase['buyer_id']}, {"_id": 0, "email": 1})
+        seller = None
+        if app:
+            seller = await db.users.find_one({"id": app.get('seller_id')}, {"_id": 0, "email": 1})
+        
+        purchase['purchased_at'] = datetime.fromisoformat(purchase['purchased_at'])
+        result.append({
+            **purchase,
+            "app_name": app.get('name', 'Unknown') if app else 'Unknown',
+            "buyer_email": buyer.get('email', 'Unknown') if buyer else 'Unknown',
+            "seller_email": seller.get('email', 'Unknown') if seller else 'Unknown'
+        })
+    
+    return result
+
+@api_router.get("/admin/affiliates")
+async def get_all_affiliates_admin():
+    """Get all affiliates with stats for admin"""
+    affiliates = await db.users.find({"is_affiliate": True}, {"_id": 0}).to_list(1000)
+    
+    result = []
+    for affiliate in affiliates:
+        # Get affiliate stats
+        purchases = await db.purchases.find({"affiliate_code": affiliate.get('affiliate_code')}, {"_id": 0}).to_list(1000)
+        clicks = await db.affiliate_clicks.count_documents({"affiliate_code": affiliate.get('affiliate_code')})
+        
+        total_commission = sum(p.get('affiliate_commission', 0) for p in purchases)
+        
+        affiliate['account_created_date'] = datetime.fromisoformat(affiliate['account_created_date'])
+        if affiliate.get('affiliate_joined_date'):
+            affiliate['affiliate_joined_date'] = datetime.fromisoformat(affiliate['affiliate_joined_date'])
+        
+        result.append({
+            **affiliate,
+            "total_clicks": clicks,
+            "total_sales": len(purchases),
+            "total_commission": round(total_commission, 2)
+        })
+    
+    return result
+
+@api_router.post("/admin/affiliate-action", response_model=dict)
+async def affiliate_action(user_id: str, action: str):
+    """Admin action to enable/disable affiliate account"""
+    if action not in ["enable", "disable"]:
+        raise HTTPException(status_code=400, detail="Invalid action")
+    
+    is_affiliate = action == "enable"
+    
+    result = await db.users.update_one(
+        {"id": user_id},
+        {"$set": {"is_affiliate": is_affiliate}}
+    )
+    
+    if result.modified_count == 0:
+        raise HTTPException(status_code=404, detail="User not found")
+    
+    message = "Affiliate account enabled" if is_affiliate else "Affiliate account disabled"
+    return {"message": message}
 
 # ==================== AFFILIATE ROUTES ====================
 
