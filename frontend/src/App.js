@@ -8,6 +8,7 @@ import SellerDashboard from './pages/SellerDashboard';
 import CreateApp from './pages/CreateApp';
 import MyPurchases from './pages/MyPurchases';
 import AdminPanel from './pages/AdminPanel';
+import AffiliateDashboard from './pages/AffiliateDashboard';
 import './App.css';
 
 function App() {
@@ -23,6 +24,7 @@ function App() {
           <Route path="/seller/create" element={<CreateApp />} />
           <Route path="/my-purchases" element={<MyPurchases />} />
           <Route path="/admin" element={<AdminPanel />} />
+          <Route path="/affiliate" element={<AffiliateDashboard />} />
         </Routes>
         <Toaster position="top-center" />
       </div>
