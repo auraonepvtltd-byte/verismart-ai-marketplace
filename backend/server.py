@@ -25,6 +25,9 @@ db = client[os.environ['DB_NAME']]
 # Password hashing
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 
+# Platform commission rate
+PLATFORM_COMMISSION_RATE = 0.20  # 20%
+
 # Create the main app without a prefix
 app = FastAPI()
 
@@ -48,12 +51,14 @@ class User(BaseModel):
     email: str
     password_hash: str
     role: str
+    is_verified: bool = False
     account_created_date: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
 class UserResponse(BaseModel):
     id: str
     email: str
     role: str
+    is_verified: bool
     account_created_date: datetime
 
 class AIAppCreate(BaseModel):
@@ -68,6 +73,7 @@ class AIApp(BaseModel):
     model_config = ConfigDict(extra="ignore")
     id: str = Field(default_factory=lambda: str(uuid.uuid4()))
     seller_id: str
+    seller_is_verified: bool = False
     name: str
     category: str
     description: str
@@ -78,11 +84,14 @@ class AIApp(BaseModel):
     risk_level: str = "Medium Risk"
     ai_explanation: str = ""
     status: str = "active"  # active, hidden
+    average_rating: float = 0.0
+    review_count: int = 0
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
 class AIAppResponse(BaseModel):
     id: str
     seller_id: str
+    seller_is_verified: bool
     name: str
     category: str
     description: str
@@ -93,6 +102,8 @@ class AIAppResponse(BaseModel):
     risk_level: str
     ai_explanation: str
     status: str
+    average_rating: float
+    review_count: int
     created_at: datetime
 
 class PurchaseCreate(BaseModel):
@@ -104,7 +115,9 @@ class Purchase(BaseModel):
     id: str = Field(default_factory=lambda: str(uuid.uuid4()))
     buyer_id: str
     app_id: str
-    amount: float
+    gross_amount: float
+    commission_amount: float
+    seller_earnings: float
     status: str = "completed"
     purchased_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
@@ -112,13 +125,47 @@ class PurchaseResponse(BaseModel):
     id: str
     buyer_id: str
     app_id: str
-    amount: float
+    gross_amount: float
+    commission_amount: float
+    seller_earnings: float
     status: str
     purchased_at: datetime
+
+class ReviewCreate(BaseModel):
+    app_id: str
+    buyer_id: str
+    rating: int  # 1-5
+    review_text: str
+
+class Review(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    app_id: str
+    buyer_id: str
+    buyer_email: str
+    rating: int
+    review_text: str
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+class ReviewResponse(BaseModel):
+    id: str
+    app_id: str
+    buyer_id: str
+    buyer_email: str
+    rating: int
+    review_text: str
+    created_at: datetime
 
 class OTPVerify(BaseModel):
     email: EmailStr
     otp: str
+
+class EarningsSummary(BaseModel):
+    total_sales: int
+    total_gross_revenue: float
+    total_commission: float
+    total_net_earnings: float
+    commission_rate: float
 
 # ==================== TRUST SCORE ENGINE ====================
 
@@ -224,7 +271,8 @@ async def signup(user_data: UserSignup):
     user = User(
         email=user_data.email,
         password_hash=password_hash,
-        role=user_data.role
+        role=user_data.role,
+        is_verified=False
     )
     
     doc = user.model_dump()
@@ -284,6 +332,7 @@ async def create_app(app_data: AIAppCreate, seller_id: str):
     # Create app
     app = AIApp(
         seller_id=seller_id,
+        seller_is_verified=seller_doc.get('is_verified', False),
         name=app_data.name,
         category=app_data.category,
         description=app_data.description,
@@ -300,6 +349,15 @@ async def create_app(app_data: AIAppCreate, seller_id: str):
     doc['created_at'] = doc['created_at'].isoformat()
     await db.ai_apps.insert_one(doc)
     
+    # Check verification criteria and auto-verify if needed
+    app_count = await db.ai_apps.count_documents({"seller_id": seller_id})
+    if app_count >= 1 and not seller_doc.get('is_verified'):
+        await db.users.update_one(
+            {"id": seller_id},
+            {"$set": {"is_verified": True}}
+        )
+        app.seller_is_verified = True
+    
     return AIAppResponse(**app.model_dump())
 
 @api_router.get("/seller/apps/{seller_id}", response_model=List[AIAppResponse])
@@ -310,6 +368,27 @@ async def get_seller_apps(seller_id: str):
         app['created_at'] = datetime.fromisoformat(app['created_at'])
     
     return [AIAppResponse(**app) for app in apps]
+
+@api_router.get("/seller/earnings/{seller_id}", response_model=EarningsSummary)
+async def get_seller_earnings(seller_id: str):
+    # Get all purchases for seller's apps
+    seller_apps = await db.ai_apps.find({"seller_id": seller_id}, {"_id": 0, "id": 1}).to_list(1000)
+    app_ids = [app['id'] for app in seller_apps]
+    
+    purchases = await db.purchases.find({"app_id": {"$in": app_ids}}, {"_id": 0}).to_list(1000)
+    
+    total_sales = len(purchases)
+    total_gross = sum(p.get('gross_amount', 0) for p in purchases)
+    total_commission = sum(p.get('commission_amount', 0) for p in purchases)
+    total_net = sum(p.get('seller_earnings', 0) for p in purchases)
+    
+    return EarningsSummary(
+        total_sales=total_sales,
+        total_gross_revenue=round(total_gross, 2),
+        total_commission=round(total_commission, 2),
+        total_net_earnings=round(total_net, 2),
+        commission_rate=PLATFORM_COMMISSION_RATE
+    )
 
 # ==================== BUYER ROUTES ====================
 
@@ -348,14 +427,22 @@ async def create_purchase(purchase_data: PurchaseCreate):
     if not app:
         raise HTTPException(status_code=404, detail="App not found")
     
+    # Calculate commission
+    gross_amount = app['pricing_amount']
+    commission_amount = round(gross_amount * PLATFORM_COMMISSION_RATE, 2)
+    seller_earnings = round(gross_amount - commission_amount, 2)
+    
     # Mock Stripe payment
-    logging.info(f"[MOCK STRIPE] Payment processed for ${app['pricing_amount']}")
+    logging.info(f"[MOCK STRIPE] Payment processed for ${gross_amount}")
+    logging.info(f"[COMMISSION] Platform: ${commission_amount}, Seller: ${seller_earnings}")
     
     # Create purchase record
     purchase = Purchase(
         buyer_id=purchase_data.buyer_id,
         app_id=purchase_data.app_id,
-        amount=app['pricing_amount'],
+        gross_amount=gross_amount,
+        commission_amount=commission_amount,
+        seller_earnings=seller_earnings,
         status="completed"
     )
     
@@ -374,11 +461,142 @@ async def get_user_purchases(buyer_id: str):
     
     return [PurchaseResponse(**purchase) for purchase in purchases]
 
+@api_router.get("/purchases/check/{buyer_id}/{app_id}", response_model=dict)
+async def check_purchase(buyer_id: str, app_id: str):
+    """Check if buyer has purchased the app"""
+    purchase = await db.purchases.find_one(
+        {"buyer_id": buyer_id, "app_id": app_id},
+        {"_id": 0}
+    )
+    return {"has_purchased": purchase is not None}
+
+# ==================== REVIEW ROUTES ====================
+
+@api_router.post("/reviews", response_model=ReviewResponse)
+async def create_review(review_data: ReviewCreate):
+    # Check if buyer purchased the app
+    purchase = await db.purchases.find_one({
+        "buyer_id": review_data.buyer_id,
+        "app_id": review_data.app_id
+    }, {"_id": 0})
+    
+    if not purchase:
+        raise HTTPException(status_code=403, detail="You must purchase the app before reviewing")
+    
+    # Check if already reviewed
+    existing_review = await db.reviews.find_one({
+        "buyer_id": review_data.buyer_id,
+        "app_id": review_data.app_id
+    }, {"_id": 0})
+    
+    if existing_review:
+        raise HTTPException(status_code=400, detail="You have already reviewed this app")
+    
+    # Validate rating
+    if review_data.rating < 1 or review_data.rating > 5:
+        raise HTTPException(status_code=400, detail="Rating must be between 1 and 5")
+    
+    # Get buyer email
+    buyer = await db.users.find_one({"id": review_data.buyer_id}, {"_id": 0})
+    if not buyer:
+        raise HTTPException(status_code=404, detail="Buyer not found")
+    
+    # Create review
+    review = Review(
+        app_id=review_data.app_id,
+        buyer_id=review_data.buyer_id,
+        buyer_email=buyer['email'],
+        rating=review_data.rating,
+        review_text=review_data.review_text
+    )
+    
+    doc = review.model_dump()
+    doc['created_at'] = doc['created_at'].isoformat()
+    await db.reviews.insert_one(doc)
+    
+    # Update app's average rating and review count
+    await update_app_rating(review_data.app_id)
+    
+    return ReviewResponse(**review.model_dump())
+
+@api_router.get("/reviews/{app_id}", response_model=List[ReviewResponse])
+async def get_app_reviews(app_id: str):
+    reviews = await db.reviews.find({"app_id": app_id}, {"_id": 0}).sort("created_at", -1).to_list(1000)
+    
+    for review in reviews:
+        review['created_at'] = datetime.fromisoformat(review['created_at'])
+    
+    return [ReviewResponse(**review) for review in reviews]
+
+async def update_app_rating(app_id: str):
+    """Update app's average rating and review count"""
+    reviews = await db.reviews.find({"app_id": app_id}, {"_id": 0}).to_list(1000)
+    
+    if reviews:
+        avg_rating = sum(r['rating'] for r in reviews) / len(reviews)
+        await db.ai_apps.update_one(
+            {"id": app_id},
+            {"$set": {
+                "average_rating": round(avg_rating, 1),
+                "review_count": len(reviews)
+            }}
+        )
+
+# ==================== ADMIN ROUTES ====================
+
+@api_router.post("/admin/verify-seller/{seller_id}", response_model=dict)
+async def verify_seller(seller_id: str):
+    """Admin action to manually verify a seller"""
+    result = await db.users.update_one(
+        {"id": seller_id},
+        {"$set": {"is_verified": True}}
+    )
+    
+    if result.modified_count == 0:
+        raise HTTPException(status_code=404, detail="Seller not found or already verified")
+    
+    # Update all seller's apps
+    await db.ai_apps.update_many(
+        {"seller_id": seller_id},
+        {"$set": {"seller_is_verified": True}}
+    )
+    
+    return {"message": "Seller verified successfully"}
+
+@api_router.post("/admin/unverify-seller/{seller_id}", response_model=dict)
+async def unverify_seller(seller_id: str):
+    """Admin action to unverify a seller"""
+    result = await db.users.update_one(
+        {"id": seller_id},
+        {"$set": {"is_verified": False}}
+    )
+    
+    if result.modified_count == 0:
+        raise HTTPException(status_code=404, detail="Seller not found")
+    
+    # Update all seller's apps
+    await db.ai_apps.update_many(
+        {"seller_id": seller_id},
+        {"$set": {"seller_is_verified": False}}
+    )
+    
+    return {"message": "Seller unverified"}
+
+@api_router.get("/admin/sellers", response_model=List[UserResponse])
+async def get_all_sellers():
+    """Get all sellers for admin panel"""
+    sellers = await db.users.find({"role": "seller"}, {"_id": 0}).to_list(1000)
+    
+    for seller in sellers:
+        seller['account_created_date'] = datetime.fromisoformat(seller['account_created_date'])
+    
+    return [UserResponse(**seller) for seller in sellers]
+
 # ==================== ROOT ROUTE ====================
 
 @api_router.get("/")
 async def root():
-    return {"message": "AI App Market API", "version": "1.0"}
+    return {"message": "AI App Market API", "version": "2.0"}
 
 # Include the router in the main app
 app.include_router(api_router)
