@@ -23,6 +23,7 @@ export default function AppDetail() {
       setUser(JSON.parse(userData));
     }
     fetchAppDetail();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [appId]);
 
   const fetchAppDetail = async () => {
