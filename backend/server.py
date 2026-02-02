@@ -182,6 +182,26 @@ class EarningsSummary(BaseModel):
     total_net_earnings: float
     commission_rate: float
 
+class AffiliateClick(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    affiliate_code: str
+    visitor_ip: str
+    clicked_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    converted: bool = False
+
+class AffiliateStats(BaseModel):
+    total_clicks: int
+    total_conversions: int
+    total_sales: int
+    total_commission: float
+    pending_balance: float
+    conversion_rate: float
+
+class AffiliateClickTrack(BaseModel):
+    affiliate_code: str
+    visitor_ip: str
+
 # ==================== TRUST SCORE ENGINE ====================
 
 def calculate_trust_score(app: AIAppCreate, seller_account_age_days: int) -> tuple[int, str]:
