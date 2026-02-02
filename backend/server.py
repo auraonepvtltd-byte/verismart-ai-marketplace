@@ -201,6 +201,19 @@ class OTPVerify(BaseModel):
     email: EmailStr
     otp: str
 
+class OTPRequest(BaseModel):
+    email: EmailStr
+
+class OTPRecord(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    email: str
+    otp_hash: str
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    expires_at: datetime
+    attempts: int = 0
+    verified: bool = False
+
 class EarningsSummary(BaseModel):
     total_sales: int
     total_gross_revenue: float
