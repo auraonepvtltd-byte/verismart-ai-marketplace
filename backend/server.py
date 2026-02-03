@@ -1219,6 +1219,217 @@ async def affiliate_action(user_id: str, action: str):
     message = "Affiliate account enabled" if is_affiliate else "Affiliate account disabled"
     return {"message": message}
 
+# ==================== COMMISSION MANAGEMENT ROUTES ====================
+
+@api_router.get("/admin/settings/global-commission", response_model=dict)
+async def get_global_commission():
+    """Get global default commission rate"""
+    settings = await db.global_settings.find_one({"id": "global_settings"}, {"_id": 0})
+    if not settings:
+        # Create default settings
+        default_settings = GlobalSettings()
+        doc = default_settings.model_dump()
+        doc['updated_at'] = doc['updated_at'].isoformat()
+        await db.global_settings.insert_one(doc)
+        return {"default_affiliate_commission": 0.10}
+    
+    return {"default_affiliate_commission": settings.get('default_affiliate_commission', 0.10)}
+
+@api_router.post("/admin/settings/global-commission", response_model=dict)
+async def set_global_commission(commission: SetCommissionRequest):
+    """Set global default commission rate"""
+    if commission.rate < 0 or commission.rate > 1:
+        raise HTTPException(status_code=400, detail="Commission rate must be between 0 and 1 (0% to 100%)")
+    
+    await db.global_settings.update_one(
+        {"id": "global_settings"},
+        {"$set": {
+            "default_affiliate_commission": commission.rate,
+            "updated_at": datetime.now(timezone.utc).isoformat()
+        }},
+        upsert=True
+    )
+    
+    return {
+        "message": f"Global commission set to {commission.rate*100}%",
+        "rate": commission.rate
+    }
+
+@api_router.post("/admin/affiliate-commission/{affiliate_id}", response_model=dict)
+async def set_affiliate_commission(affiliate_id: str, commission: SetCommissionRequest):
+    """Set custom commission rate for specific affiliate"""
+    if commission.rate < 0 or commission.rate > 1:
+        raise HTTPException(status_code=400, detail="Commission rate must be between 0 and 1")
+    
+    result = await db.users.update_one(
+        {"id": affiliate_id, "is_affiliate": True},
+        {"$set": {"custom_affiliate_commission": commission.rate}}
+    )
+    
+    if result.modified_count == 0:
+        raise HTTPException(status_code=404, detail="Affiliate not found")
+    
+    return {
+        "message": f"Affiliate commission set to {commission.rate*100}%",
+        "rate": commission.rate
+    }
+
+@api_router.delete("/admin/affiliate-commission/{affiliate_id}", response_model=dict)
+async def reset_affiliate_commission(affiliate_id: str):
+    """Reset affiliate to use global default commission"""
+    result = await db.users.update_one(
+        {"id": affiliate_id, "is_affiliate": True},
+        {"$unset": {"custom_affiliate_commission": ""}}
+    )
+    
+    if result.modified_count == 0:
+        raise HTTPException(status_code=404, detail="Affiliate not found")
+    
+    return {"message": "Affiliate commission reset to global default"}
+
+@api_router.post("/admin/app-commission/{app_id}", response_model=dict)
+async def set_app_commission(app_id: str, commission: SetCommissionRequest):
+    """Set custom commission rate for specific app"""
+    if commission.rate < 0 or commission.rate > 1:
+        raise HTTPException(status_code=400, detail="Commission rate must be between 0 and 1")
+    
+    result = await db.ai_apps.update_one(
+        {"id": app_id},
+        {"$set": {"custom_commission_rate": commission.rate}}
+    )
+    
+    if result.modified_count == 0:
+        raise HTTPException(status_code=404, detail="App not found")
+    
+    return {
+        "message": f"App commission set to {commission.rate*100}%",
+        "rate": commission.rate
+    }
+
+@api_router.delete("/admin/app-commission/{app_id}", response_model=dict)
+async def reset_app_commission(app_id: str):
+    """Reset app to use default commission"""
+    result = await db.ai_apps.update_one(
+        {"id": app_id},
+        {"$unset": {"custom_commission_rate": ""}}
+    )
+    
+    if result.modified_count == 0:
+        raise HTTPException(status_code=404, detail="App not found")
+    
+    return {"message": "App commission reset to default"}
+
+@api_router.get("/admin/commission-breakdown/{purchase_id}")
+async def get_commission_breakdown_admin(purchase_id: str):
+    """Get detailed commission breakdown for a purchase"""
+    purchase = await db.purchases.find_one({"id": purchase_id}, {"_id": 0})
+    if not purchase:
+        raise HTTPException(status_code=404, detail="Purchase not found")
+    
+    app = await db.ai_apps.find_one({"id": purchase['app_id']}, {"_id": 0})
+    
+    # Calculate commission rate used
+    commission_rate = 0
+    commission_source = "none"
+    if purchase.get('affiliate_commission', 0) > 0:
+        commission_rate = purchase['affiliate_commission'] / purchase['gross_amount']
+        # Try to determine source
+        if app and app.get('custom_commission_rate') is not None:
+            commission_source = "app_specific"
+        else:
+            affiliate = await db.users.find_one(
+                {"affiliate_code": purchase.get('affiliate_code')},
+                {"_id": 0}
+            )
+            if affiliate and affiliate.get('custom_affiliate_commission') is not None:
+                commission_source = "affiliate_specific"
+            else:
+                commission_source = "global_default"
+    
+    return CommissionBreakdown(
+        product_price=purchase['gross_amount'],
+        affiliate_commission_percent=round(commission_rate * 100, 2),
+        affiliate_commission_amount=purchase.get('affiliate_commission', 0),
+        platform_commission_amount=purchase.get('platform_commission', 0),
+        seller_payout=purchase['seller_earnings'],
+        commission_source=commission_source
+    )
+
+# ==================== AFFILIATE PRODUCT & EARNINGS ROUTES ====================
+
+@api_router.get("/affiliate/products/{user_id}")
+async def get_affiliate_products(user_id: str):
+    """Get all products with commission rates for affiliate"""
+    user = await db.users.find_one({"id": user_id, "is_affiliate": True}, {"_id": 0})
+    if not user:
+        raise HTTPException(status_code=404, detail="Affiliate not found")
+    
+    affiliate_code = user['affiliate_code']
+    
+    # Get all active apps
+    apps = await db.ai_apps.find({"status": "active"}, {"_id": 0}).to_list(1000)
+    
+    result = []
+    for app in apps:
+        # Get commission rate for this app
+        commission_rate, _ = await get_commission_rate(app['id'], affiliate_code)
+        commission_amount = round(app['pricing_amount'] * commission_rate, 2)
+        
+        # Get stats for this app
+        clicks = await db.affiliate_clicks.count_documents({
+            "affiliate_code": affiliate_code
+        })
+        
+        purchases = await db.purchases.find({
+            "app_id": app['id'],
+            "affiliate_code": affiliate_code
+        }, {"_id": 0}).to_list(1000)
+        
+        total_sales = len(purchases)
+        total_earned = sum(p.get('affiliate_commission', 0) for p in purchases)
+        
+        referral_link = f"{os.environ.get('FRONTEND_URL', 'http://localhost:3000')}/marketplace?ref={affiliate_code}&app={app['id']}"
+        
+        result.append(AffiliateProductInfo(
+            app_id=app['id'],
+            app_name=app['name'],
+            category=app['category'],
+            price=app['pricing_amount'],
+            commission_rate=round(commission_rate * 100, 2),
+            commission_amount_per_sale=commission_amount,
+            referral_link=referral_link,
+            total_clicks=clicks,
+            total_sales=total_sales,
+            total_earned=round(total_earned, 2)
+        ))
+    
+    return result
+
+@api_router.get("/affiliate/earnings-breakdown/{user_id}")
+async def get_affiliate_earnings_breakdown(user_id: str):
+    """Get detailed earnings breakdown for affiliate"""
+    user = await db.users.find_one({"id": user_id, "is_affiliate": True}, {"_id": 0})
+    if not user:
+        raise HTTPException(status_code=404, detail="Affiliate not found")
+    
+    affiliate_code = user['affiliate_code']
+    
+    # Get all purchases
+    purchases = await db.purchases.find({"affiliate_code": affiliate_code}, {"_id": 0}).to_list(1000)
+    
+    total_earned = sum(p.get('affiliate_commission', 0) for p in purchases)
+    pending_balance = user.get('affiliate_balance', 0)
+    paid_out = total_earned - pending_balance
+    
+    return {
+        "total_earned": round(total_earned, 2),
+        "pending_balance": round(pending_balance, 2),
+        "paid_out": round(paid_out, 2),
+        "total_sales": len(purchases),
+        "custom_commission": user.get('custom_affiliate_commission'),
+        "using_custom_rate": user.get('custom_affiliate_commission') is not None
+    }
+
 # ==================== AFFILIATE ROUTES ====================
 
 @api_router.post("/affiliate/join", response_model=dict)
