@@ -53,6 +53,7 @@ async def seed_database():
             "affiliate_code": "SELL2024",
             "affiliate_balance": 15.99,
             "affiliate_joined_date": (datetime.now(timezone.utc) - timedelta(days=50)).isoformat(),
+            "custom_affiliate_commission": 0.15,  # 15% custom rate
             "is_blocked": False,
             "is_suspended": False,
             "account_created_date": (datetime.now(timezone.utc) - timedelta(days=60)).isoformat()
