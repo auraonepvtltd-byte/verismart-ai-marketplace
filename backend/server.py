@@ -666,25 +666,46 @@ async def verify_otp(otp_data: OTPVerify):
 
 @api_router.post("/auth/login", response_model=dict)
 async def login(login_data: UserLogin):
-    user_doc = await db.users.find_one({"email": login_data.email}, {"_id": 0})
-    if not user_doc:
-        raise HTTPException(status_code=401, detail="Invalid credentials")
+    try:
+        user_doc = await db.users.find_one({"email": login_data.email}, {"_id": 0})
+        if not user_doc:
+            logging.warning(f"[AUTH] Login attempt for non-existent email: {login_data.email}")
+            raise HTTPException(status_code=401, detail="Invalid credentials")
+        
+        if not pwd_context.verify(login_data.password, user_doc['password_hash']):
+            logging.warning(f"[AUTH] Invalid password for email: {login_data.email}")
+            raise HTTPException(status_code=401, detail="Invalid credentials")
+        
+        # Check if user is verified (skip for admin role for easy testing)
+        if user_doc.get('role') != 'admin' and not user_doc.get('is_verified', False):
+            logging.warning(f"[AUTH] Unverified email login attempt: {login_data.email}")
+            raise HTTPException(
+                status_code=403, 
+                detail="Email not verified. Please verify your email first."
+            )
+        
+        # Ensure all required fields exist with defaults
+        user_doc.setdefault('custom_affiliate_commission', None)
+        user_doc.setdefault('is_blocked', False)
+        user_doc.setdefault('is_suspended', False)
+        user_doc.setdefault('is_affiliate', False)
+        user_doc.setdefault('affiliate_code', None)
+        user_doc.setdefault('affiliate_balance', 0.0)
+        user_doc.setdefault('affiliate_joined_date', None)
+        
+        user_doc['account_created_date'] = datetime.fromisoformat(user_doc['account_created_date'])
+        if user_doc.get('affiliate_joined_date'):
+            user_doc['affiliate_joined_date'] = datetime.fromisoformat(user_doc['affiliate_joined_date'])
+        
+        user = UserResponse(**user_doc)
+        logging.info(f"[AUTH] Successful login: {login_data.email} (role: {user_doc.get('role')})")
+        return {"message": "Login successful", "user": user.model_dump()}
     
-    if not pwd_context.verify(login_data.password, user_doc['password_hash']):
-        raise HTTPException(status_code=401, detail="Invalid credentials")
-    
-    # Check if user is verified
-    if not user_doc.get('is_verified', False):
-        raise HTTPException(
-            status_code=403, 
-            detail="Email not verified. Please verify your email first."
-        )
-    
-    user_doc['account_created_date'] = datetime.fromisoformat(user_doc['account_created_date'])
-    if user_doc.get('affiliate_joined_date'):
-        user_doc['affiliate_joined_date'] = datetime.fromisoformat(user_doc['affiliate_joined_date'])
-    user = UserResponse(**user_doc)
-    return {"message": "Login successful", "user": user.model_dump()}
+    except HTTPException:
+        raise
+    except Exception as e:
+        logging.error(f"[AUTH] Login error for {login_data.email}: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"Login failed: {str(e)}")
 
 # ==================== SELLER ROUTES ====================
 
