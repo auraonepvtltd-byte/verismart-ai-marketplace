@@ -376,6 +376,35 @@ class AppActionRequest(BaseModel):
     action: str  # approve, reject, hide, show
     risk_level: Optional[str] = None
 
+class GlobalSettings(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    id: str = "global_settings"
+    default_affiliate_commission: float = 0.10  # 10% default
+    updated_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+class CommissionBreakdown(BaseModel):
+    product_price: float
+    affiliate_commission_percent: float
+    affiliate_commission_amount: float
+    platform_commission_amount: float
+    seller_payout: float
+    commission_source: str  # "app_specific", "affiliate_specific", "global_default"
+
+class SetCommissionRequest(BaseModel):
+    rate: float  # Commission rate as decimal (0.10 = 10%)
+
+class AffiliateProductInfo(BaseModel):
+    app_id: str
+    app_name: str
+    category: str
+    price: float
+    commission_rate: float
+    commission_amount_per_sale: float
+    referral_link: str
+    total_clicks: int
+    total_sales: int
+    total_earned: float
+
 # ==================== TRUST SCORE ENGINE ====================
 
 def calculate_trust_score(app: AIAppCreate, seller_account_age_days: int) -> tuple[int, str]:
