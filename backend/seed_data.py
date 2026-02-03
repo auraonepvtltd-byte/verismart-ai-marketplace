@@ -142,7 +142,7 @@ async def seed_database():
             "ai_explanation": "This app scores highly due to its comprehensive description, working demo link, and experienced verified seller with a 60-day track record. The pricing is clear and reasonable for the monthly subscription model. Buyers can trust this app has been properly vetted.",
             "status": "active",
             "approval_status": "approved",
-            "approval_status": "approved",
+            "custom_commission_rate": 0.12,  # 12% custom rate for this app
             "average_rating": 4.5,
             "review_count": 2,
             "created_at": (datetime.now(timezone.utc) - timedelta(days=45)).isoformat()
