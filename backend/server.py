@@ -165,6 +165,37 @@ async def send_otp_email(email: str, otp: str) -> bool:
         logging.error(f"[RESEND] Failed to send OTP to {email}: {str(e)}")
         return False
 
+async def get_commission_rate(app_id: str, affiliate_code: Optional[str]) -> tuple[float, str]:
+    """
+    Get commission rate with priority hierarchy:
+    1. App-specific commission (highest priority)
+    2. Affiliate-specific commission
+    3. Global default commission (fallback)
+    
+    Returns: (commission_rate, source)
+    """
+    # Check app-specific commission
+    if app_id:
+        app = await db.ai_apps.find_one({"id": app_id}, {"_id": 0})
+        if app and app.get('custom_commission_rate') is not None:
+            return app['custom_commission_rate'], "app_specific"
+    
+    # Check affiliate-specific commission
+    if affiliate_code:
+        affiliate = await db.users.find_one(
+            {"affiliate_code": affiliate_code, "is_affiliate": True}, 
+            {"_id": 0}
+        )
+        if affiliate and affiliate.get('custom_affiliate_commission') is not None:
+            return affiliate['custom_affiliate_commission'], "affiliate_specific"
+    
+    # Fallback to global default
+    settings = await db.global_settings.find_one({"id": "global_settings"}, {"_id": 0})
+    if settings:
+        return settings.get('default_affiliate_commission', 0.10), "global_default"
+    
+    return 0.10, "global_default"  # Hardcoded fallback
+
 # ==================== MODELS ====================
 
 class UserSignup(BaseModel):
