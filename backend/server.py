@@ -806,11 +806,10 @@ async def create_purchase(purchase_data: PurchaseCreate):
         raise HTTPException(status_code=404, detail="App not found")
     
     gross_amount = app['pricing_amount']
-    
-    # Check for affiliate code and validate
     affiliate_code = purchase_data.affiliate_code
     affiliate_commission = 0.0
-    platform_commission = round(gross_amount * PLATFORM_COMMISSION_RATE, 2)
+    platform_commission = 0.0
+    commission_source = "none"
     
     if affiliate_code:
         # Verify affiliate exists and is active
@@ -822,9 +821,16 @@ async def create_purchase(purchase_data: PurchaseCreate):
                 logging.warning(f"[AFFILIATE] Self-referral blocked for {affiliate['email']}")
                 affiliate_code = None
             else:
-                # Calculate affiliate commission (10% of sale = half of platform commission)
-                affiliate_commission = round(gross_amount * AFFILIATE_COMMISSION_RATE, 2)
-                platform_commission = round(gross_amount * AFFILIATE_COMMISSION_RATE, 2)  # Platform gets other 10%
+                # Get commission rate with priority hierarchy
+                commission_rate, commission_source = await get_commission_rate(purchase_data.app_id, affiliate_code)
+                
+                # Calculate commissions
+                affiliate_commission = round(gross_amount * commission_rate, 2)
+                platform_commission = round(gross_amount * PLATFORM_COMMISSION_RATE - affiliate_commission, 2)
+                
+                # Ensure platform doesn't go negative
+                if platform_commission < 0:
+                    platform_commission = 0
                 
                 # Credit affiliate balance
                 await db.users.update_one(
@@ -838,17 +844,22 @@ async def create_purchase(purchase_data: PurchaseCreate):
                     {"$set": {"converted": True}}
                 )
                 
-                logging.info(f"[AFFILIATE] Commission: ${affiliate_commission} credited to {affiliate['email']}")
+                logging.info(f"[COMMISSION] App: {app['name']}, Rate: {commission_rate*100}% ({commission_source}), Affiliate: ${affiliate_commission}, Platform: ${platform_commission}")
     
-    # Calculate seller earnings (always 80% of gross)
+    # If no affiliate, platform gets full 20%
+    if not affiliate_code or affiliate_commission == 0:
+        platform_commission = round(gross_amount * PLATFORM_COMMISSION_RATE, 2)
+        commission_source = "none"
+    
+    # Calculate seller earnings (always gross - 20%)
     seller_earnings = round(gross_amount * 0.80, 2)
     total_commission = round(affiliate_commission + platform_commission, 2)
     
     # Mock Stripe payment
     logging.info(f"[MOCK STRIPE] Payment processed for ${gross_amount}")
-    logging.info(f"[COMMISSION] Seller: ${seller_earnings}, Affiliate: ${affiliate_commission}, Platform: ${platform_commission}")
+    logging.info(f"[BREAKDOWN] Seller: ${seller_earnings}, Affiliate: ${affiliate_commission}, Platform: ${platform_commission}")
     
-    # Create purchase record
+    # Create purchase record with commission breakdown
     purchase = Purchase(
         buyer_id=purchase_data.buyer_id,
         app_id=purchase_data.app_id,
@@ -864,6 +875,20 @@ async def create_purchase(purchase_data: PurchaseCreate):
     doc = purchase.model_dump()
     doc['purchased_at'] = doc['purchased_at'].isoformat()
     await db.purchases.insert_one(doc)
+    
+    # Store commission record for audit trail
+    if affiliate_code and affiliate_commission > 0:
+        commission_record = {
+            "id": str(uuid.uuid4()),
+            "purchase_id": purchase.id,
+            "app_id": purchase_data.app_id,
+            "affiliate_code": affiliate_code,
+            "commission_rate": await get_commission_rate(purchase_data.app_id, affiliate_code),
+            "commission_amount": affiliate_commission,
+            "commission_source": commission_source,
+            "created_at": datetime.now(timezone.utc).isoformat()
+        }
+        await db.commission_records.insert_one(commission_record)
     
     return PurchaseResponse(**purchase.model_dump())
 
